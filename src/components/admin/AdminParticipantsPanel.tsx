@@ -102,8 +102,13 @@ export const AdminParticipantsPanel: React.FC<AdminParticipantsPanelProps> = ({
       | 'leaderboardShowTimes'
   ) => {
     setErrorMsg(null);
+    const nextVal = !event[field];
     try {
-      await onUpdateEventVisibility({ ...event, [field]: !event[field] });
+      await onUpdateEventVisibility({
+        ...event,
+        [field]: nextVal,
+        ...(field === 'leaderboardPublic' ? { leaderboardUnlocked: nextVal } : {}),
+      });
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -238,13 +243,24 @@ export const AdminParticipantsPanel: React.FC<AdminParticipantsPanelProps> = ({
 
       {/* Public Leaderboard Privacy & Columns Config */}
       <div className="dark-parchment-panel rounded-2xl p-5 border border-ebc-gold/25">
-        <p className="text-xs font-bold uppercase tracking-wider text-ebc-gold mb-3">
-          Visibilité publique du classement
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-ebc-gold">
+            Visibilité publique du classement
+          </p>
+          <span
+            className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold ${
+              event.leaderboardPublic
+                ? 'bg-emerald-900/80 text-emerald-200 border border-emerald-500/40'
+                : 'bg-[#1B100C] text-[#D6A354] border border-ebc-gold/35'
+            }`}
+          >
+            {event.leaderboardPublic ? 'Visible par les utilisateurs' : 'Masqué jusqu’à la clôture'}
+          </span>
+        </div>
         <div className="flex flex-wrap gap-4 text-xs text-ebc-ivory">
           {(
             [
-              ['leaderboardPublic', 'Classement public activé'],
+              ['leaderboardPublic', 'Activer la visibilité du classement pour les utilisateurs'],
               ['leaderboardShowPhotos', 'Afficher photos du Top 3 (si consentement)'],
               ['leaderboardShowScores', 'Afficher scores'],
               ['leaderboardShowTimes', 'Afficher temps'],

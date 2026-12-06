@@ -1,8 +1,8 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Award, BookOpen, Clock, Globe, HelpCircle } from 'lucide-react';
+import { ArrowRight, Award, BookOpen, CalendarClock, Clock, Globe, HelpCircle, Lock } from 'lucide-react';
 import type { Language, QuizEvent } from '../types/quiz';
-import { formatDuration, isEventWindowOpen } from '../utils/quizLogic';
+import { formatClosingDeadline, formatDuration, isEventWindowOpen } from '../utils/quizLogic';
 import { PuzzlePiece3D } from './BrandMark';
 
 interface HomeViewProps {
@@ -25,6 +25,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onOpenLeaderboard,
 }) => {
   const windowStatus = isEventWindowOpen(event);
+  const effectiveDeadline = event.closeAt || '2026-12-09T23:59';
+  const deadlineShort = formatClosingDeadline(effectiveDeadline, lang, 'short');
+  const deadlineFull = formatClosingDeadline(effectiveDeadline, lang, 'full');
   const title = lang === 'fr' ? event.titleFr : event.titleEn;
   const subtitle = lang === 'fr' ? event.subtitleFr : event.subtitleEn;
   const programTitle = lang === 'fr' ? event.programTitleFr : event.programTitleEn;
@@ -132,6 +135,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
 
             <div>
+              {/* Closing Deadline Notice (e.g. Wednesday at 23:59) */}
+              {windowStatus.allowed && (
+                <div className="mb-5 p-3.5 rounded-xl bg-ebc-gold/15 border border-ebc-gold/40 flex items-start gap-2.5 text-xs sm:text-sm text-ebc-ivory">
+                  <CalendarClock className="w-4 h-4 text-ebc-gold shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">
+                      {lang === 'fr'
+                        ? `Fin du questionnaire : ${deadlineShort}`
+                        : `Quiz closes: ${deadlineShort}`}
+                    </span>
+                    <span className="text-ebc-ivory/75 ml-1.5">
+                      ({deadlineFull})
+                    </span>
+                  </div>
+                </div>
+              )}
+
               {/* Closed / Paused notice if applicable */}
               {!windowStatus.allowed && (
                 <div className="mb-5 p-4 rounded-xl bg-ebc-red/20 border border-ebc-red/50 text-sm text-ebc-ivory">
@@ -156,19 +176,32 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <ArrowRight className="w-5 h-5" />
                 </button>
 
-                {event.leaderboardPublic && (
-                  <button
-                    type="button"
-                    onClick={onOpenLeaderboard}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-sm font-semibold text-ebc-ivory border border-ebc-gold/40 hover:bg-ebc-gold/15 transition-colors cursor-pointer whitespace-nowrap"
-                  >
+                <button
+                  type="button"
+                  onClick={onOpenLeaderboard}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-sm font-semibold text-ebc-ivory border border-ebc-gold/40 hover:bg-ebc-gold/15 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {event.leaderboardPublic ? (
                     <Award className="w-4 h-4 text-ebc-gold" />
-                    <span>
-                      {lang === 'fr' ? 'Voir le classement' : 'View Leaderboard'}
-                    </span>
-                  </button>
-                )}
+                  ) : (
+                    <Lock className="w-4 h-4 text-ebc-gold" />
+                  )}
+                  <span>
+                    {lang === 'fr' ? 'Voir le classement' : 'View Leaderboard'}
+                  </span>
+                </button>
               </div>
+
+              {!event.leaderboardPublic && (
+                <p className="mt-3 text-xs text-ebc-ivory/75 flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-ebc-gold shrink-0" />
+                  <span>
+                    {lang === 'fr'
+                      ? 'Le classement ne sera visible qu’à la clôture du questionnaire.'
+                      : 'The leaderboard will only be visible once the quiz closes.'}
+                  </span>
+                </p>
+              )}
             </div>
           </motion.div>
 

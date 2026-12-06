@@ -36,6 +36,7 @@ import type {
   QuizAttemptSummary,
   QuizEvent,
 } from '../../types/quiz';
+import { formatClosingDeadline, isEventWindowOpen } from '../../utils/quizLogic';
 import { AdminBrandingPanel } from './AdminBrandingPanel';
 import { AdminParticipantsPanel } from './AdminParticipantsPanel';
 import { AdminQuestionsPanel } from './AdminQuestionsPanel';
@@ -418,13 +419,27 @@ export const AdminDashboardShell: React.FC<AdminDashboardShellProps> = ({
 
                 <div className="dark-parchment-panel rounded-xl p-5 border border-ebc-gold/25">
                   <p className="text-xs text-ebc-gold font-semibold uppercase tracking-wider">
-                    État du quiz
+                    État & Classement
                   </p>
-                  <p className="text-xl font-display font-bold text-ebc-ivory mt-2">
-                    {event.quizActive ? 'Actif' : 'En pause'}
+                  {(() => {
+                    const status = isEventWindowOpen(event);
+                    return (
+                      <p className="text-xl font-display font-bold text-ebc-ivory mt-2">
+                        {status.allowed
+                          ? 'Actif'
+                          : status.closedByEndDate
+                            ? 'Clôturé'
+                            : 'Fermé'}
+                      </p>
+                    );
+                  })()}
+                  <p className="text-xs text-ebc-ivory/75 mt-1">
+                    {`Fin : ${formatClosingDeadline(event.closeAt || '2026-12-09T23:59', 'fr', 'short')}`}
                   </p>
-                  <p className="text-xs text-ebc-ivory/65 mt-1">
-                    {event.registrationsOpen ? 'Inscriptions ouvertes' : 'Fermées'}
+                  <p className="text-xs text-ebc-ivory/65 mt-0.5">
+                    {event.leaderboardPublic
+                      ? 'Classement visible'
+                      : 'Classement masqué'}
                   </p>
                 </div>
               </div>

@@ -82,8 +82,8 @@ service cloud.firestore {
           'confirmationMessageFr', 'confirmationMessageEn',
           'primaryColor', 'secondaryColor', 'darkBgColor', 'goldColor', 'ivoryColor',
           'churchLogoUrl', 'programLogoUrl', 'backgroundImageUrl', 'heroPosterUrl',
-          'openAt', 'closeAt', 'registrationsOpen', 'quizActive', 'maxAttemptsPerName',
-          'immediateCorrections', 'publishCorrections', 'leaderboardPublic',
+          'openAt', 'closeAt', 'closeOnEndDate', 'registrationsOpen', 'quizActive', 'maxAttemptsPerName',
+          'immediateCorrections', 'publishCorrections', 'leaderboardPublic', 'leaderboardUnlocked',
           'leaderboardShowPhotos', 'leaderboardShowScores', 'leaderboardShowTimes',
           'timerEnabled', 'timerMode', 'timerDurationSeconds', 'autoAdvanceSeconds',
           'questionCount', 'totalPossiblePoints', 'updatedAt'
@@ -114,12 +114,14 @@ service cloud.firestore {
         (!('heroPosterUrl' in data) || (data.heroPosterUrl is string && data.heroPosterUrl.size() <= 400000)) &&
         (!('openAt' in data) || (data.openAt is string && data.openAt.size() <= 40)) &&
         (!('closeAt' in data) || (data.closeAt is string && data.closeAt.size() <= 40)) &&
+        (!('closeOnEndDate' in data) || data.closeOnEndDate is bool) &&
         data.registrationsOpen is bool &&
         data.quizActive is bool &&
         data.maxAttemptsPerName is int && data.maxAttemptsPerName >= 1 && data.maxAttemptsPerName <= 50 &&
         data.immediateCorrections is bool &&
         data.publishCorrections is bool &&
         data.leaderboardPublic is bool &&
+        (!('leaderboardUnlocked' in data) || data.leaderboardUnlocked is bool) &&
         (!('leaderboardShowPhotos' in data) || data.leaderboardShowPhotos is bool) &&
         (!('leaderboardShowScores' in data) || data.leaderboardShowScores is bool) &&
         (!('leaderboardShowTimes' in data) || data.leaderboardShowTimes is bool) &&
@@ -407,12 +409,16 @@ service cloud.firestore {
       allow get: if isValidId(attemptId) && (
         isAdmin() ||
         resource == null ||
-        isDemoEventUnseeded(existing().eventId) ||
-        get(/databases/$(database)/documents/events/$(existing().eventId)).data.leaderboardPublic == true
+        isDemoEventUnseeded(existing().eventId) || (
+          get(/databases/$(database)/documents/events/$(existing().eventId)).data.leaderboardPublic == true &&
+          get(/databases/$(database)/documents/events/$(existing().eventId)).data.get('leaderboardUnlocked', false) == true
+        )
       );
       allow list: if isAdmin() ||
-        isDemoEventUnseeded(resource.data.eventId) ||
-        get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.leaderboardPublic == true;
+        isDemoEventUnseeded(resource.data.eventId) || (
+          get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.leaderboardPublic == true &&
+          get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.get('leaderboardUnlocked', false) == true
+        );
       allow create: if isValidId(attemptId) && isValidLeaderboardEntry(incoming(), attemptId) && (
         isAdmin() || (
           incoming().completedAt == request.time &&

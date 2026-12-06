@@ -9,11 +9,12 @@ import {
   Edit3,
   HelpCircle,
   Loader2,
+  Lock,
   Shield,
   User,
 } from 'lucide-react';
 import type { Language, ParticipantDraft, QuizEvent } from '../types/quiz';
-import { formatDuration } from '../utils/quizLogic';
+import { formatDuration, isEventWindowOpen } from '../utils/quizLogic';
 
 interface InstructionsViewProps {
   event: QuizEvent;
@@ -22,6 +23,7 @@ interface InstructionsViewProps {
   questionCount: number;
   totalPoints: number;
   onEditIdentity: () => void;
+  onBackHome: () => void;
   onStartActualQuiz: () => Promise<void>;
 }
 
@@ -32,13 +34,24 @@ export const InstructionsView: React.FC<InstructionsViewProps> = ({
   questionCount,
   totalPoints,
   onEditIdentity,
+  onBackHome,
   onStartActualQuiz,
 }) => {
   const [starting, setStarting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const windowStatus = isEventWindowOpen(event);
+
   const handleLaunch = async () => {
     setErrorMsg(null);
+    const currentStatus = isEventWindowOpen(event);
+    if (!currentStatus.allowed) {
+      setErrorMsg(
+        (lang === 'fr' ? currentStatus.reasonFr : currentStatus.reasonEn) ||
+          (lang === 'fr' ? 'Le questionnaire est clôturé.' : 'The quiz is closed.')
+      );
+      return;
+    }
     setStarting(true);
     try {
       await onStartActualQuiz();
@@ -53,6 +66,31 @@ export const InstructionsView: React.FC<InstructionsViewProps> = ({
       setStarting(false);
     }
   };
+
+  if (!windowStatus.allowed) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-14 text-center">
+        <div className="parchment-card rounded-2xl p-8 border border-ebc-gold/40 space-y-4">
+          <div className="mx-auto w-12 h-12 rounded-full bg-ebc-card-ink/10 flex items-center justify-center text-ebc-red">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h1 className="text-2xl font-display font-bold text-ebc-card-ink">
+            {lang === 'fr' ? 'Questionnaire clôturé' : 'Quiz Closed'}
+          </h1>
+          <p className="text-sm text-ebc-card-muted">
+            {lang === 'fr' ? windowStatus.reasonFr : windowStatus.reasonEn}
+          </p>
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="px-5 py-2.5 rounded-xl bg-ebc-red text-ebc-on-red text-sm font-semibold cursor-pointer"
+          >
+            {lang === 'fr' ? 'Retour à l’accueil' : 'Back to Home'}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">

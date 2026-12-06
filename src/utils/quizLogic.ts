@@ -251,15 +251,94 @@ export function formatLeaderboardCsv(
   return '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows].join('\r\n');
 }
 
+export function parseLocalDateTimeMs(value: string): number {
+  const raw = (value || '').trim();
+  if (!raw) return Number.NaN;
+  const localMatch = raw.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/
+  );
+  if (localMatch) {
+    const [, y, m, d, hh, mm, ss] = localMatch;
+    return new Date(
+      Number(y),
+      Number(m) - 1,
+      Number(d),
+      Number(hh),
+      Number(mm),
+      Number(ss || '0'),
+      0
+    ).getTime();
+  }
+  return Date.parse(raw);
+}
+
+export function formatClosingDeadline(
+  closeAt: string,
+  lang: Language,
+  variant: 'full' | 'short' = 'full'
+): string {
+  const ms = parseLocalDateTimeMs(closeAt);
+  if (Number.isNaN(ms)) {
+    return lang === 'fr' ? 'mercredi à 23h59' : 'Wednesday at 11:59 PM';
+  }
+  const date = new Date(ms);
+  const weekday = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+    weekday: 'long',
+  }).format(date);
+
+  if (lang === 'fr') {
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const timeStr = `${hours}h${minutes}`;
+    if (variant === 'short') {
+      return `${weekday} à ${timeStr}`;
+    }
+    const dayMonth = new Intl.DateTimeFormat('fr-FR', {
+      day: 'numeric',
+      month: 'long',
+    }).format(date);
+    return `${weekday} ${dayMonth} à ${timeStr}`;
+  }
+
+  const timeEn = new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
+  if (variant === 'short') {
+    return `${weekday} at ${timeEn}`;
+  }
+  const dayMonthEn = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+  }).format(date);
+  return `${weekday}, ${dayMonthEn} at ${timeEn}`;
+}
+
+export function getUpcomingWednesdayEndIso(fromDate: Date = new Date()): string {
+  const base = new Date(fromDate.getTime());
+  const day = base.getDay(); // 0=Sun, 3=Wed
+  let diff = (3 - day + 7) % 7;
+  if (diff === 0 && (base.getHours() > 23 || (base.getHours() === 23 && base.getMinutes() >= 59))) {
+    diff = 7;
+  }
+  base.setDate(base.getDate() + diff);
+  const y = base.getFullYear();
+  const m = String(base.getMonth() + 1).padStart(2, '0');
+  const d = String(base.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}T23:59`;
+}
+
 export function isEventWindowOpen(
-  event: Pick<QuizEvent, 'registrationsOpen' | 'quizActive' | 'openAt' | 'closeAt'>,
+  event: Pick<QuizEvent, 'registrationsOpen' | 'quizActive' | 'openAt' | 'closeAt'> & {
+    closeOnEndDate?: boolean;
+  },
   nowMs: number = Date.now()
-): { allowed: boolean; reasonFr?: string; reasonEn?: string } {
+): { allowed: boolean; closedByEndDate?: boolean; reasonFr?: string; reasonEn?: string } {
   if (!event.quizActive) {
     return {
       allowed: false,
-      reasonFr: 'Le quiz est actuellement mis en pause par l’administrateur.',
-      reasonEn: 'The quiz is currently paused by the administrator.',
+      reasonFr: 'Le quiz est actuellement fermé par l’administrateur.',
+      reasonEn: 'The quiz is currently closed by the administrator.',
     };
   }
   if (!event.registrationsOpen) {
@@ -270,7 +349,7 @@ export function isEventWindowOpen(
     };
   }
   if (event.openAt) {
-    const openMs = Date.parse(event.openAt);
+    const openMs = parseLocalDateTimeMs(event.openAt);
     if (!Number.isNaN(openMs) && nowMs < openMs) {
       return {
         allowed: false,
@@ -279,13 +358,17 @@ export function isEventWindowOpen(
       };
     }
   }
-  if (event.closeAt) {
-    const closeMs = Date.parse(event.closeAt);
-    if (!Number.isNaN(closeMs) && nowMs > closeMs) {
+  const autoCloseEnabled = event.closeOnEndDate !== false;
+  if (autoCloseEnabled && event.closeAt) {
+    const closeMs = parseLocalDateTimeMs(event.closeAt);
+    if (!Number.isNaN(closeMs) && nowMs >= closeMs) {
+      const labelFr = formatClosingDeadline(event.closeAt, 'fr', 'full');
+      const labelEn = formatClosingDeadline(event.closeAt, 'en', 'full');
       return {
         allowed: false,
-        reasonFr: 'La fenêtre de participation à cet événement est clôturée.',
-        reasonEn: 'The participation window for this event has closed.',
+        closedByEndDate: true,
+        reasonFr: `Le questionnaire est clôturé depuis le ${labelFr}.`,
+        reasonEn: `The quiz closed on ${labelEn}.`,
       };
     }
   }

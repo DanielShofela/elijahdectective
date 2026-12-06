@@ -4,17 +4,19 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  CalendarClock,
   Camera,
   CheckCircle2,
   ImagePlus,
   Loader2,
+  Lock,
   ShieldCheck,
   Trash2,
   User,
 } from 'lucide-react';
 import type { Language, ParticipantDraft, QuizEvent } from '../types/quiz';
 import { checkParticipantEligibility, uploadAssetWithFallback } from '../services/quizService';
-import { validateParticipantInput } from '../utils/quizLogic';
+import { formatClosingDeadline, isEventWindowOpen, validateParticipantInput } from '../utils/quizLogic';
 
 interface IdentificationViewProps {
   event: QuizEvent;
@@ -110,6 +112,38 @@ export const IdentificationView: React.FC<IdentificationViewProps> = ({
     }
   };
 
+  const windowStatus = isEventWindowOpen(event);
+  const deadlineShort = formatClosingDeadline(
+    event.closeAt || '2026-12-09T23:59',
+    lang,
+    'short'
+  );
+
+  if (!windowStatus.allowed) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-14 text-center">
+        <div className="parchment-card rounded-2xl p-8 border border-ebc-gold/40 space-y-4">
+          <div className="mx-auto w-12 h-12 rounded-full bg-ebc-card-ink/10 flex items-center justify-center text-ebc-red">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h1 className="text-2xl font-display font-bold text-ebc-card-ink">
+            {lang === 'fr' ? 'Questionnaire clôturé' : 'Quiz Closed'}
+          </h1>
+          <p className="text-sm text-ebc-card-muted">
+            {lang === 'fr' ? windowStatus.reasonFr : windowStatus.reasonEn}
+          </p>
+          <button
+            type="button"
+            onClick={onBack}
+            className="px-5 py-2.5 rounded-xl bg-ebc-red text-ebc-on-red text-sm font-semibold cursor-pointer"
+          >
+            {lang === 'fr' ? 'Retour à l’accueil' : 'Back to Home'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
       <button
@@ -128,9 +162,15 @@ export const IdentificationView: React.FC<IdentificationViewProps> = ({
         className="parchment-card rounded-2xl p-6 sm:p-10 border border-ebc-gold/40"
       >
         <div className="mb-7 pb-5 border-b border-ebc-card-muted/15">
-          <p className="text-xs font-semibold uppercase tracking-widest text-ebc-red mb-1.5">
-            {lang === 'fr' ? 'Étape 1 sur 2 · Identification' : 'Step 1 of 2 · Identification'}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <p className="text-xs font-semibold uppercase tracking-widest text-ebc-red">
+              {lang === 'fr' ? 'Étape 1 sur 2 · Identification' : 'Step 1 of 2 · Identification'}
+            </p>
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ebc-card-muted">
+              <CalendarClock className="w-3.5 h-3.5 text-ebc-red" />
+              {lang === 'fr' ? `Clôture : ${deadlineShort}` : `Closes: ${deadlineShort}`}
+            </span>
+          </div>
           <h1 className="text-2xl sm:text-3xl font-display font-bold text-ebc-card-ink">
             {lang === 'fr' ? 'Qui mène l’enquête aujourd’hui ?' : 'Who is joining the challenge?'}
           </h1>

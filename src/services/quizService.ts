@@ -106,7 +106,16 @@ export function parseEventDoc(id: string, data: Record<string, unknown>): QuizEv
         ? data.heroPosterUrl
         : DEFAULT_EVENT.heroPosterUrl,
     openAt: typeof data.openAt === 'string' ? data.openAt : '',
-    closeAt: typeof data.closeAt === 'string' ? data.closeAt : '',
+    closeOnEndDate:
+      data.closeOnEndDate !== undefined
+        ? Boolean(data.closeOnEndDate)
+        : DEFAULT_EVENT.closeOnEndDate,
+    closeAt:
+      typeof data.closeAt === 'string' && data.closeAt.trim().length > 0
+        ? data.closeAt
+        : data.closeOnEndDate === undefined
+          ? DEFAULT_EVENT.closeAt
+          : '',
     registrationsOpen:
       data.registrationsOpen !== undefined
         ? Boolean(data.registrationsOpen)
@@ -122,10 +131,12 @@ export function parseEventDoc(id: string, data: Record<string, unknown>): QuizEv
       data.publishCorrections !== undefined
         ? Boolean(data.publishCorrections)
         : DEFAULT_EVENT.publishCorrections,
+    leaderboardUnlocked:
+      data.leaderboardUnlocked !== undefined ? Boolean(data.leaderboardUnlocked) : false,
     leaderboardPublic:
-      data.leaderboardPublic !== undefined
-        ? Boolean(data.leaderboardPublic)
-        : DEFAULT_EVENT.leaderboardPublic,
+      data.leaderboardUnlocked !== undefined
+        ? Boolean(data.leaderboardPublic) && Boolean(data.leaderboardUnlocked)
+        : false,
     leaderboardShowPhotos:
       data.leaderboardShowPhotos !== undefined
         ? Boolean(data.leaderboardShowPhotos)
@@ -183,12 +194,14 @@ export function buildEventFirestorePayload(
     heroPosterUrl: (event.heroPosterUrl || '').slice(0, 400000),
     openAt: (event.openAt || '').slice(0, 40),
     closeAt: (event.closeAt || '').slice(0, 40),
+    closeOnEndDate: Boolean(event.closeOnEndDate),
     registrationsOpen: Boolean(event.registrationsOpen),
     quizActive: Boolean(event.quizActive),
     maxAttemptsPerName: Math.max(1, Math.min(50, Math.round(event.maxAttemptsPerName || 1))),
     immediateCorrections: Boolean(event.immediateCorrections),
     publishCorrections: Boolean(event.publishCorrections),
     leaderboardPublic: Boolean(event.leaderboardPublic),
+    leaderboardUnlocked: Boolean(event.leaderboardPublic),
     leaderboardShowPhotos: Boolean(event.leaderboardShowPhotos),
     leaderboardShowScores: Boolean(event.leaderboardShowScores),
     leaderboardShowTimes: Boolean(event.leaderboardShowTimes),

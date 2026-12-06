@@ -24,9 +24,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
 
   const navItems: { view: RouteView; label: string }[] = [
     { view: 'home', label: lang === 'fr' ? 'Accueil' : 'Home' },
-    ...(event.leaderboardPublic || isAdminAuthed
-      ? [{ view: 'leaderboard' as RouteView, label: lang === 'fr' ? 'Classement' : 'Leaderboard' }]
-      : []),
+    { view: 'leaderboard', label: lang === 'fr' ? 'Classement' : 'Leaderboard' },
     {
       view: isAdminAuthed ? 'admin_dashboard' : 'admin_login',
       label: lang === 'fr' ? 'Administration' : 'Admin',

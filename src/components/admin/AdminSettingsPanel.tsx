@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, Check, Loader2, Save } from 'lucide-react';
+import { AlertCircle, CalendarClock, Check, Loader2, Lock, Save, Unlock } from 'lucide-react';
 import type { QuizEvent, TimerMode } from '../../types/quiz';
+import {
+  formatClosingDeadline,
+  getUpcomingWednesdayEndIso,
+  isEventWindowOpen,
+} from '../../utils/quizLogic';
 
 interface AdminSettingsPanelProps {
   event: QuizEvent;
@@ -35,11 +40,13 @@ export const AdminSettingsPanel: React.FC<AdminSettingsPanelProps> = ({
       eventName: draft.eventName.trim(),
       openAt: draft.openAt,
       closeAt: draft.closeAt,
+      closeOnEndDate: Boolean(draft.closeOnEndDate),
       registrationsOpen: draft.registrationsOpen,
       quizActive: draft.quizActive,
       immediateCorrections: draft.immediateCorrections,
       publishCorrections: draft.publishCorrections,
       leaderboardPublic: draft.leaderboardPublic,
+      leaderboardUnlocked: draft.leaderboardPublic,
       maxAttemptsPerName: draft.maxAttemptsPerName,
       autoAdvanceSeconds: draft.autoAdvanceSeconds,
       timerEnabled: draft.timerEnabled,
@@ -107,9 +114,25 @@ export const AdminSettingsPanel: React.FC<AdminSettingsPanelProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* General & Access Schedule */}
         <div className="dark-parchment-panel rounded-2xl p-6 border border-ebc-gold/25 space-y-4">
-          <h3 className="text-base font-display font-bold text-ebc-ivory">
-            Événement & Ouverture
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-display font-bold text-ebc-ivory">
+              Événement, Clôture & Classement
+            </h3>
+            {(() => {
+              const status = isEventWindowOpen(draft);
+              return (
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                    status.allowed
+                      ? 'bg-emerald-900/80 text-emerald-200 border border-emerald-500/40'
+                      : 'bg-red-950/85 text-red-100 border border-red-400/45'
+                  }`}
+                >
+                  {status.allowed ? 'Ouvert aux participants' : status.closedByEndDate ? 'Clôturé (date de fin)' : 'Fermé'}
+                </span>
+              );
+            })()}
+          </div>
 
           <label className="block space-y-1">
             <span className="text-xs text-ebc-ivory/80">Nom de l’événement</span>
@@ -134,25 +157,106 @@ export const AdminSettingsPanel: React.FC<AdminSettingsPanelProps> = ({
                 className="w-full px-3 py-2 rounded-lg bg-[#1B100C] border border-ebc-gold/25 text-sm text-[#F3E9D9]"
               />
             </label>
-            <label className="block space-y-1">
-              <span className="text-xs text-ebc-ivory/80">Fermeture (optionnel)</span>
+            <div className="space-y-1">
+              <label className="block space-y-1">
+                <span className="text-xs text-ebc-ivory/80">Date et heure de fin</span>
+                <input
+                  type="datetime-local"
+                  value={draft.closeAt}
+                  onChange={(e) => setDraft({ ...draft, closeAt: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg bg-[#1B100C] border border-ebc-gold/25 text-sm text-[#F3E9D9]"
+                />
+              </label>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraft({
+                      ...draft,
+                      closeAt: getUpcomingWednesdayEndIso(),
+                      closeOnEndDate: true,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-ebc-gold text-ebc-on-gold text-[11px] font-bold hover:brightness-105 cursor-pointer"
+                >
+                  <CalendarClock className="w-3 h-3" />
+                  Mercredi 23h59
+                </button>
+                {draft.closeAt && (
+                  <button
+                    type="button"
+                    onClick={() => setDraft({ ...draft, closeAt: '' })}
+                    className="text-[11px] text-ebc-ivory/70 hover:text-ebc-ivory underline cursor-pointer"
+                  >
+                    Effacer
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-[#1B100C] border border-ebc-gold/25 space-y-2">
+            <label className="flex items-start gap-3 cursor-pointer text-sm text-[#F3E9D9]">
               <input
-                type="datetime-local"
-                value={draft.closeAt}
-                onChange={(e) => setDraft({ ...draft, closeAt: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-[#1B100C] border border-ebc-gold/25 text-sm text-[#F3E9D9]"
+                type="checkbox"
+                checked={draft.closeOnEndDate}
+                onChange={(e) =>
+                  setDraft({ ...draft, closeOnEndDate: e.target.checked })
+                }
+                className="accent-ebc-gold w-4 h-4 mt-0.5 shrink-0"
               />
+              <span>
+                <strong className="block text-xs sm:text-sm">
+                  Fermer automatiquement le questionnaire à partir de la date de fin
+                </strong>
+                <span className="block text-xs text-[#F3E9D9]/70 mt-0.5">
+                  {draft.closeAt
+                    ? `Clôture affichée aux utilisateurs : ${formatClosingDeadline(draft.closeAt, 'fr', 'full')}.`
+                    : 'Définissez une date de fin (ex. mercredi 23h59) pour activer la fermeture automatique.'}
+                </span>
+              </span>
             </label>
           </div>
 
-          <div className="space-y-3 pt-2">
+          <div className="p-3.5 rounded-xl bg-[#1B100C] border border-ebc-gold/35 space-y-2">
+            <label className="flex items-start gap-3 cursor-pointer text-sm text-[#F3E9D9]">
+              <input
+                type="checkbox"
+                checked={draft.leaderboardPublic}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    leaderboardPublic: e.target.checked,
+                    leaderboardUnlocked: e.target.checked,
+                  })
+                }
+                className="accent-ebc-gold w-4 h-4 mt-0.5 shrink-0"
+              />
+              <span>
+                <span className="inline-flex items-center gap-1.5 font-bold text-xs sm:text-sm">
+                  {draft.leaderboardPublic ? (
+                    <Unlock className="w-3.5 h-3.5 text-emerald-400" />
+                  ) : (
+                    <Lock className="w-3.5 h-3.5 text-[#D6A354]" />
+                  )}
+                  Activer la visibilité du classement pour les utilisateurs
+                </span>
+                <span className="block text-xs text-[#F3E9D9]/75 mt-0.5">
+                  {draft.leaderboardPublic
+                    ? 'Activé : le classement est actuellement visible par tous les participants.'
+                    : 'Désactivé : les utilisateurs voient le message « Le classement ne sera visible qu’à la clôture du questionnaire ».'}
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <div className="space-y-3 pt-1">
             {(
               [
                 ['registrationsOpen', 'Inscriptions des participants ouvertes'],
-                ['quizActive', 'Quiz actif et jouable'],
+                ['quizActive', 'Quiz actif et jouable (décocher pour fermer immédiatement)'],
                 ['immediateCorrections', 'Afficher la correction immédiatement après chaque question'],
                 ['publishCorrections', 'Autoriser la consultation des corrections sur la page résultats'],
-                ['leaderboardPublic', 'Publier le classement public'],
               ] as const
             ).map(([field, label]) => (
               <label key={field} className="flex items-center gap-3 cursor-pointer text-sm text-ebc-ivory">

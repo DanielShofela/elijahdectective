@@ -4,14 +4,17 @@ import {
   computeEventTotals,
   computeQuizResults,
   detectImageAssetKind,
+  formatClosingDeadline,
   formatDuration,
   formatLeaderboardCsv,
   getContrastInk,
   getEncouragementTier,
+  getUpcomingWednesdayEndIso,
   isEventWindowOpen,
   isLeaderboardPhotoVisible,
   normalizeHexColor,
   normalizeParticipantName,
+  parseLocalDateTimeMs,
   reorderQuestionsList,
   resolveSurfaceTokens,
   sanitizeSvgMarkup,
@@ -251,6 +254,63 @@ test('getContrastInk and resolveSurfaceTokens guarantee legible contrast on ligh
   assert.equal(darkTheme.cardBg, '#F3E9D9');
   assert.equal(darkTheme.cardInk, '#281A15');
 });
+
+test('isEventWindowOpen closes automatically at closeAt when closeOnEndDate is enabled', () => {
+  const beforeClose = parseLocalDateTimeMs('2026-12-09T23:58');
+  const atClose = parseLocalDateTimeMs('2026-12-09T23:59');
+  const afterClose = parseLocalDateTimeMs('2026-12-10T00:05');
+
+  assert.equal(
+    isEventWindowOpen(
+      {
+        registrationsOpen: true,
+        quizActive: true,
+        openAt: '',
+        closeAt: '2026-12-09T23:59',
+        closeOnEndDate: true,
+      },
+      beforeClose
+    ).allowed,
+    true
+  );
+
+  const closedAtEnd = isEventWindowOpen(
+    {
+      registrationsOpen: true,
+      quizActive: true,
+      openAt: '',
+      closeAt: '2026-12-09T23:59',
+      closeOnEndDate: true,
+    },
+    atClose
+  );
+  assert.equal(closedAtEnd.allowed, false);
+  assert.equal(closedAtEnd.closedByEndDate, true);
+
+  assert.equal(
+    isEventWindowOpen(
+      {
+        registrationsOpen: true,
+        quizActive: true,
+        openAt: '',
+        closeAt: '2026-12-09T23:59',
+        closeOnEndDate: false,
+      },
+      afterClose
+    ).allowed,
+    true
+  );
+});
+
+test('formatClosingDeadline and getUpcomingWednesdayEndIso format Wednesday 23:59 accurately', () => {
+  assert.equal(formatClosingDeadline('2026-12-09T23:59', 'fr', 'short'), 'mercredi à 23h59');
+  assert.match(formatClosingDeadline('2026-12-09T23:59', 'fr', 'full'), /mercredi.*23h59/i);
+  assert.match(formatClosingDeadline('2026-12-09T23:59', 'en', 'short'), /Wednesday.*11:59/i);
+
+  const wed = getUpcomingWednesdayEndIso(new Date(2026, 11, 6, 14, 0)); // Sunday Dec 6, 2026
+  assert.equal(wed, '2026-12-09T23:59');
+});
+
 
 
 

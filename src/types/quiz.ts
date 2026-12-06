@@ -41,12 +41,14 @@ export interface QuizEvent {
   heroPosterUrl: string;
   openAt: string;
   closeAt: string;
+  closeOnEndDate: boolean;
   registrationsOpen: boolean;
   quizActive: boolean;
   maxAttemptsPerName: number;
   immediateCorrections: boolean;
   publishCorrections: boolean;
   leaderboardPublic: boolean;
+  leaderboardUnlocked: boolean;
   leaderboardShowPhotos: boolean;
   leaderboardShowScores: boolean;
   leaderboardShowTimes: boolean;

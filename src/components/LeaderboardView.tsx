@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  CalendarClock,
   Camera,
   Clock,
   Crown,
@@ -8,12 +9,13 @@ import {
   Medal,
   RefreshCw,
   Share2,
+  ShieldAlert,
   Trophy,
   User,
 } from 'lucide-react';
 import type { Language, LeaderboardEntry, QuizEvent } from '../types/quiz';
 import { fetchPublicLeaderboard } from '../services/quizService';
-import { formatDuration, isLeaderboardPhotoVisible } from '../utils/quizLogic';
+import { formatClosingDeadline, formatDuration, isLeaderboardPhotoVisible } from '../utils/quizLogic';
 import { ElijahChurchMark } from './BrandMark';
 
 interface LeaderboardViewProps {
@@ -60,30 +62,44 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event.id, event.leaderboardPublic, isAdminAuthed]);
 
+  const effectiveDeadline = event.closeAt || '2026-12-09T23:59';
+  const deadlineShort = formatClosingDeadline(effectiveDeadline, lang, 'short');
+  const deadlineFull = formatClosingDeadline(effectiveDeadline, lang, 'full');
+
   if (!event.leaderboardPublic && !isAdminAuthed) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
-        <div className="parchment-card rounded-2xl p-8 border border-ebc-gold/40 space-y-4">
-          <div className="mx-auto w-12 h-12 rounded-full bg-ebc-card-ink/10 flex items-center justify-center text-ebc-red">
-            <Lock className="w-6 h-6" />
+        <div className="parchment-card rounded-2xl p-8 sm:p-10 border border-ebc-gold/40 space-y-5">
+          <div className="mx-auto w-14 h-14 rounded-full bg-ebc-card-ink/10 flex items-center justify-center text-ebc-red">
+            <Lock className="w-7 h-7" />
           </div>
-          <h1 className="text-2xl font-display font-bold text-ebc-card-ink">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-ebc-card-ink">
             {lang === 'fr'
-              ? 'Classement en attente de publication'
-              : 'Leaderboard Pending Publication'}
+              ? 'Classement disponible à la clôture'
+              : 'Leaderboard Available at Closing'}
           </h1>
-          <p className="text-sm text-ebc-card-muted">
+          <p className="text-sm sm:text-base text-ebc-card-muted leading-relaxed">
             {lang === 'fr'
-              ? 'L’administrateur n’a pas encore activé l’affichage public du classement pour cet événement.'
-              : 'The administrator has not enabled public leaderboard viewing yet.'}
+              ? 'Le classement ne sera visible qu’à la clôture du questionnaire.'
+              : 'The leaderboard will only be visible once the quiz closes.'}
           </p>
-          <button
-            type="button"
-            onClick={onBackHome}
-            className="px-5 py-2.5 rounded-xl bg-ebc-red text-ebc-on-red text-sm font-semibold cursor-pointer"
-          >
-            {lang === 'fr' ? 'Retour à l’accueil' : 'Back to Home'}
-          </button>
+          <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-ebc-gold/15 border border-ebc-gold/40 text-xs sm:text-sm font-semibold text-ebc-card-ink">
+            <CalendarClock className="w-4 h-4 text-ebc-red shrink-0" />
+            <span>
+              {lang === 'fr'
+                ? `Clôture prévue : ${deadlineShort} (${deadlineFull})`
+                : `Scheduled closing: ${deadlineShort} (${deadlineFull})`}
+            </span>
+          </div>
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="px-6 py-2.5 rounded-xl bg-ebc-red text-ebc-on-red text-sm font-semibold cursor-pointer"
+            >
+              {lang === 'fr' ? 'Retour à l’accueil' : 'Back to Home'}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -120,6 +136,17 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
+      {isAdminAuthed && !event.leaderboardPublic && (
+        <div className="p-4 rounded-xl bg-ebc-gold/15 border border-ebc-gold/45 flex items-start gap-3 text-xs sm:text-sm text-ebc-ivory">
+          <ShieldAlert className="w-5 h-5 text-ebc-gold shrink-0 mt-0.5" />
+          <span>
+            {lang === 'fr'
+              ? 'Aperçu administrateur : la visibilité publique du classement est désactivée. Les participants voient le message indiquant que le classement ne sera visible qu’à la clôture du questionnaire.'
+              : 'Admin preview: public leaderboard visibility is currently off. Participants see the closing-only message until you activate it in Admin.'}
+          </span>
+        </div>
+      )}
+
       {/* Header Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>

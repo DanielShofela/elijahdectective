@@ -365,6 +365,7 @@ export default function App() {
               questionCount={questions.length}
               totalPoints={totalPoints}
               onEditIdentity={() => navigate('identification')}
+              onBackHome={() => navigate('home')}
               onStartActualQuiz={handleLaunchQuizAttempt}
             />
           ) : resolvedView === 'quiz' && activeAttemptId ? (
@@ -445,15 +446,13 @@ export default function App() {
               >
                 {lang === 'fr' ? 'Accueil' : 'Home'}
               </button>
-              {event.leaderboardPublic && (
-                <button
-                  type="button"
-                  onClick={() => navigate('leaderboard')}
-                  className="hover:text-ebc-gold transition-colors cursor-pointer"
-                >
-                  {lang === 'fr' ? 'Classement' : 'Leaderboard'}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => navigate('leaderboard')}
+                className="hover:text-ebc-gold transition-colors cursor-pointer"
+              >
+                {lang === 'fr' ? 'Classement' : 'Leaderboard'}
+              </button>
               <button
                 type="button"
                 onClick={() =>

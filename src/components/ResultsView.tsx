@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Clock,
   Home,
+  Lock,
   Trophy,
   User,
   XCircle,
@@ -19,7 +20,7 @@ import type {
   QuizEvent,
   QuizQuestion,
 } from '../types/quiz';
-import { formatDuration, getEncouragementTier } from '../utils/quizLogic';
+import { formatClosingDeadline, formatDuration, getEncouragementTier } from '../utils/quizLogic';
 
 interface ResultsViewProps {
   event: QuizEvent;
@@ -53,6 +54,11 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
   const encouragement = getEncouragementTier(summary.percentage, lang);
   const confirmationMsg =
     lang === 'fr' ? event.confirmationMessageFr : event.confirmationMessageEn;
+  const deadlineShort = formatClosingDeadline(
+    event.closeAt || '2026-12-09T23:59',
+    lang,
+    'short'
+  );
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
@@ -174,6 +180,17 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 ? 'Rappel : seules les photos des 3 meilleurs participants au classement final sont affichées publiquement.'
                 : 'Reminder: only the photos of the Top 3 participants on the final leaderboard are displayed publicly.'}
             </p>
+          )}
+
+          {!event.leaderboardPublic && (
+            <div className="mx-auto max-w-xl p-3.5 rounded-xl bg-ebc-gold/15 border border-ebc-gold/45 flex items-center justify-center gap-2 text-xs sm:text-sm font-medium text-ebc-card-ink text-center">
+              <Lock className="w-4 h-4 text-ebc-red shrink-0" />
+              <span>
+                {lang === 'fr'
+                  ? `Le classement ne sera visible qu’à la clôture du questionnaire (${deadlineShort}).`
+                  : `The leaderboard will only be visible once the quiz closes (${deadlineShort}).`}
+              </span>
+            </div>
           )}
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">

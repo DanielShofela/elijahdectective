@@ -148,6 +148,9 @@
           "type": "string",
           "maxLength": 40
         },
+        "closeOnEndDate": {
+          "type": "boolean"
+        },
         "registrationsOpen": {
           "type": "boolean"
         },
@@ -164,6 +167,9 @@
           "type": "boolean"
         },
         "leaderboardPublic": {
+          "type": "boolean"
+        },
+        "leaderboardUnlocked": {
           "type": "boolean"
         },
         "leaderboardShowPhotos": {
