@@ -49,6 +49,8 @@ export interface QuizEvent {
   publishCorrections: boolean;
   leaderboardPublic: boolean;
   leaderboardUnlocked: boolean;
+  leaderboardShowPerformance: boolean;
+  leaderboardShowNames: boolean;
   leaderboardShowPhotos: boolean;
   leaderboardShowScores: boolean;
   leaderboardShowTimes: boolean;
@@ -140,6 +142,7 @@ export interface LeaderboardEntry {
   percentage: number;
   durationSeconds: number;
   completedAtIso: string;
+  isAnonymous?: boolean;
 }
 
 export interface AdminUserRecord {

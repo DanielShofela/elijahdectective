@@ -7,6 +7,7 @@ import {
   formatClosingDeadline,
   formatDuration,
   formatLeaderboardCsv,
+  formatMaskedParticipantLabel,
   getContrastInk,
   getEncouragementTier,
   getUpcomingWednesdayEndIso,
@@ -202,14 +203,21 @@ test('normalizeHexColor validates 6-digit hex, expands 3-digit shorthand, and fa
   assert.equal(normalizeHexColor('', '#281A15'), '#281A15');
 });
 
-test('isLeaderboardPhotoVisible restricts public photos strictly to Top 3 with consent', () => {
-  assert.equal(isLeaderboardPhotoVisible(1, true, true, 'https://example.com/a.jpg'), true);
-  assert.equal(isLeaderboardPhotoVisible(2, true, true, 'https://example.com/b.jpg'), true);
-  assert.equal(isLeaderboardPhotoVisible(3, true, true, 'https://example.com/c.jpg'), true);
-  assert.equal(isLeaderboardPhotoVisible(4, true, true, 'https://example.com/d.jpg'), false);
-  assert.equal(isLeaderboardPhotoVisible(1, true, false, 'https://example.com/a.jpg'), false);
-  assert.equal(isLeaderboardPhotoVisible(1, false, true, 'https://example.com/a.jpg'), false);
+test('isLeaderboardPhotoVisible restricts public photos strictly to Top 3 with consent and revealed names', () => {
+  assert.equal(isLeaderboardPhotoVisible(1, true, true, 'https://example.com/a.jpg', true), true);
+  assert.equal(isLeaderboardPhotoVisible(2, true, true, 'https://example.com/b.jpg', true), true);
+  assert.equal(isLeaderboardPhotoVisible(3, true, true, 'https://example.com/c.jpg', true), true);
+  assert.equal(isLeaderboardPhotoVisible(4, true, true, 'https://example.com/d.jpg', true), false);
+  assert.equal(isLeaderboardPhotoVisible(1, true, false, 'https://example.com/a.jpg', true), false);
+  assert.equal(isLeaderboardPhotoVisible(1, false, true, 'https://example.com/a.jpg', true), false);
+  assert.equal(isLeaderboardPhotoVisible(1, true, true, 'https://example.com/a.jpg', false), false);
   assert.equal(isLeaderboardPhotoVisible(1, true, true, ''), false);
+});
+
+test('formatMaskedParticipantLabel masks identities consistently and tags own attempt locally', () => {
+  assert.equal(formatMaskedParticipantLabel(1, 'fr', false), 'Participant #01 · Identité masquée');
+  assert.equal(formatMaskedParticipantLabel(3, 'fr', true), 'Participation #03 · Vous (masqué au public)');
+  assert.equal(formatMaskedParticipantLabel(2, 'en', false), 'Participant #02 · Identity Hidden');
 });
 
 test('detectImageAssetKind preserves svg and alpha formats without rasterizing to black JPEG', () => {

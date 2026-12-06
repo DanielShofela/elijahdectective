@@ -16,6 +16,12 @@ import {
   verifyAdminAccess,
 } from './services/quizService';
 import { resolveSurfaceTokens } from './utils/quizLogic';
+import {
+  clearDeviceParticipation,
+  getDeviceParticipation,
+  saveDeviceParticipation,
+  type CachedParticipationRecord,
+} from './utils/deviceParticipationCache';
 import type {
   AttemptAnswerRecord,
   Language,
@@ -95,6 +101,10 @@ export default function App() {
   const [completedAnswers, setCompletedAnswers] = useState<
     Record<string, AttemptAnswerRecord>
   >({});
+  const [cachedParticipation, setCachedParticipation] =
+    useState<CachedParticipationRecord | null>(() =>
+      getDeviceParticipation(DEFAULT_EVENT_ID)
+    );
 
   const navigate = useCallback((view: RouteView) => {
     setCurrentView(view);
@@ -134,6 +144,7 @@ export default function App() {
   useEffect(() => {
     const unsub = subscribeToEventConfig(DEFAULT_EVENT_ID, ({ event: liveEvent, isSeededInDb: seeded }) => {
       setEvent(liveEvent);
+      setCachedParticipation(getDeviceParticipation(liveEvent.id));
       setIsSeededInDb((prevSeeded) => {
         if (!prevSeeded && seeded) {
           void fetchPublicQuestions(liveEvent.id, true)
@@ -188,10 +199,29 @@ export default function App() {
     setCompletedSummary(null);
     setCompletedAnswers({});
     setActiveAttemptId(null);
+    setCachedParticipation(getDeviceParticipation(event.id));
     navigate('identification');
   };
 
+  const handleViewMyResult = () => {
+    const latest = getDeviceParticipation(event.id) || cachedParticipation;
+    if (!latest) return;
+    setCachedParticipation(latest);
+    setCompletedSummary(latest.summary);
+    setCompletedAnswers(latest.answers || {});
+    navigate('results');
+  };
+
   const handleLaunchQuizAttempt = async () => {
+    const existingDevice = getDeviceParticipation(event.id);
+    if (existingDevice) {
+      setCachedParticipation(existingDevice);
+      throw new Error(
+        lang === 'fr'
+          ? 'Cet appareil a déjà terminé le quiz. Une seule participation est autorisée par appareil.'
+          : 'This device has already completed the quiz. Only one participation is allowed per device.'
+      );
+    }
     const attemptId = await startQuizAttempt({
       eventId: event.id,
       fullName: participantDraft.fullName,
@@ -209,19 +239,27 @@ export default function App() {
     summary: QuizAttemptSummary,
     answers: Record<string, AttemptAnswerRecord>
   ) => {
+    saveDeviceParticipation(summary, answers);
+    setCachedParticipation(getDeviceParticipation(summary.eventId));
     setCompletedSummary(summary);
     setCompletedAnswers(answers);
     navigate('results');
   };
 
+  const effectiveSummary = completedSummary || cachedParticipation?.summary || null;
+  const effectiveAnswers =
+    completedSummary !== null
+      ? completedAnswers
+      : cachedParticipation?.answers || {};
+
   const resolvedView: RouteView = useMemo(() => {
-    if (currentView === 'instructions' && !participantDraft.fullName) {
+    if (currentView === 'instructions' && (!participantDraft.fullName || cachedParticipation)) {
       return 'identification';
     }
-    if (currentView === 'quiz' && (!activeAttemptId || questions.length === 0)) {
+    if (currentView === 'quiz' && (!activeAttemptId || questions.length === 0 || cachedParticipation)) {
       return 'identification';
     }
-    if (currentView === 'results' && !completedSummary) {
+    if (currentView === 'results' && !effectiveSummary) {
       return 'home';
     }
     if (currentView === 'admin_dashboard' && !isAdminAuthed) {
@@ -233,8 +271,9 @@ export default function App() {
     return currentView;
   }, [
     activeAttemptId,
-    completedSummary,
+    cachedParticipation,
     currentView,
+    effectiveSummary,
     isAdminAuthed,
     participantDraft.fullName,
     questions.length,
@@ -342,8 +381,10 @@ export default function App() {
               lang={lang}
               questionCount={questions.length}
               totalPoints={totalPoints}
+              cachedParticipation={cachedParticipation}
               onChangeLang={setLang}
               onStartQuiz={handleStartQuizFlow}
+              onViewMyResult={handleViewMyResult}
               onOpenLeaderboard={() => navigate('leaderboard')}
             />
           ) : resolvedView === 'identification' ? (
@@ -351,7 +392,9 @@ export default function App() {
               event={event}
               lang={lang}
               initialDraft={participantDraft}
+              cachedParticipation={cachedParticipation}
               onBack={() => navigate('home')}
+              onViewMyResult={handleViewMyResult}
               onContinue={(draft) => {
                 setParticipantDraft(draft);
                 navigate('instructions');
@@ -364,8 +407,10 @@ export default function App() {
               draft={participantDraft}
               questionCount={questions.length}
               totalPoints={totalPoints}
+              cachedParticipation={cachedParticipation}
               onEditIdentity={() => navigate('identification')}
               onBackHome={() => navigate('home')}
+              onViewMyResult={handleViewMyResult}
               onStartActualQuiz={handleLaunchQuizAttempt}
             />
           ) : resolvedView === 'quiz' && activeAttemptId ? (
@@ -378,13 +423,13 @@ export default function App() {
               questions={questions}
               onCompleted={handleQuizCompleted}
             />
-          ) : resolvedView === 'results' && completedSummary ? (
+          ) : resolvedView === 'results' && effectiveSummary ? (
             <ResultsView
               event={event}
               lang={lang}
-              summary={completedSummary}
+              summary={effectiveSummary}
               questions={questions}
-              answers={completedAnswers}
+              answers={effectiveAnswers}
               onGoHome={() => navigate('home')}
               onOpenLeaderboard={() => navigate('leaderboard')}
             />
@@ -393,6 +438,7 @@ export default function App() {
               event={event}
               lang={lang}
               isAdminAuthed={isAdminAuthed}
+              ownAttemptId={completedSummary?.id || cachedParticipation?.summary.id || null}
               onBackHome={() => navigate('home')}
             />
           ) : resolvedView === 'admin_login' ? (
@@ -422,6 +468,10 @@ export default function App() {
               onQuestionsUpdated={async () => {
                 const updatedQs = await fetchPublicQuestions(event.id, true);
                 setQuestions(updatedQs);
+              }}
+              onDeviceCacheCleared={() => {
+                clearDeviceParticipation(event.id);
+                setCachedParticipation(null);
               }}
               onPreviewParticipant={() => navigate('home')}
               onSignedOut={() => {

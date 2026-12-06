@@ -414,15 +414,33 @@ export function isLeaderboardPhotoVisible(
   rank: number,
   leaderboardShowPhotos: boolean,
   photoConsent: boolean,
-  publicPhotoUrl: string
+  publicPhotoUrl: string,
+  leaderboardShowNames: boolean = true
 ): boolean {
   return (
     rank >= 1 &&
     rank <= 3 &&
+    leaderboardShowNames &&
     leaderboardShowPhotos &&
     photoConsent &&
     Boolean(publicPhotoUrl)
   );
+}
+
+export function formatMaskedParticipantLabel(
+  rank: number,
+  lang: Language,
+  isOwnAttempt: boolean = false
+): string {
+  const padded = String(Math.max(1, rank)).padStart(2, '0');
+  if (isOwnAttempt) {
+    return lang === 'fr'
+      ? `Participation #${padded} · Vous (masqué au public)`
+      : `Entry #${padded} · You (hidden from public)`;
+  }
+  return lang === 'fr'
+    ? `Participant #${padded} · Identité masquée`
+    : `Participant #${padded} · Identity Hidden`;
 }
 
 export function detectImageAssetKind(

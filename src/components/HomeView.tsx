@@ -1,7 +1,8 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Award, BookOpen, CalendarClock, Clock, Globe, HelpCircle, Lock } from 'lucide-react';
+import { ArrowRight, Award, BookOpen, CalendarClock, Clock, Globe, HelpCircle, Lock, ShieldAlert } from 'lucide-react';
 import type { Language, QuizEvent } from '../types/quiz';
+import type { CachedParticipationRecord } from '../utils/deviceParticipationCache';
 import { formatClosingDeadline, formatDuration, isEventWindowOpen } from '../utils/quizLogic';
 import { PuzzlePiece3D } from './BrandMark';
 
@@ -10,8 +11,10 @@ interface HomeViewProps {
   lang: Language;
   questionCount: number;
   totalPoints: number;
+  cachedParticipation: CachedParticipationRecord | null;
   onChangeLang: (lang: Language) => void;
   onStartQuiz: () => void;
+  onViewMyResult: () => void;
   onOpenLeaderboard: () => void;
 }
 
@@ -20,8 +23,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
   lang,
   questionCount,
   totalPoints,
+  cachedParticipation,
   onChangeLang,
   onStartQuiz,
+  onViewMyResult,
   onOpenLeaderboard,
 }) => {
   const windowStatus = isEventWindowOpen(event);
@@ -159,29 +164,81 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </div>
               )}
 
-              {/* Primary CTA & Secondary Leaderboard link */}
-              <div className="flex flex-wrap items-center gap-4">
-                <button
-                  type="button"
-                  disabled={!windowStatus.allowed || questionCount === 0}
-                  onClick={onStartQuiz}
-                  className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl text-base font-bold bg-ebc-red text-ebc-on-red shadow-xl transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
-                  style={{
-                    boxShadow: '0 12px 28px -8px color-mix(in srgb, var(--ebc-red) 60%, transparent)',
-                  }}
+              {/* Device already completed notice */}
+              {cachedParticipation && (
+                <div
+                  role="status"
+                  className="mb-5 p-4 rounded-xl bg-ebc-red/20 border border-ebc-gold/55 text-sm text-ebc-ivory flex items-start gap-3"
                 >
-                  <span>
-                    {lang === 'fr' ? 'COMMENCER LE QUIZ' : 'START THE QUIZ'}
-                  </span>
-                  <ArrowRight className="w-5 h-5" />
-                </button>
+                  <ShieldAlert className="w-5 h-5 text-ebc-gold shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-bold text-ebc-ivory">
+                      {lang === 'fr'
+                        ? `Participation déjà enregistrée sur cet appareil (${cachedParticipation.summary.fullName})`
+                        : `Participation already recorded on this device (${cachedParticipation.summary.fullName})`}
+                    </p>
+                    <p className="text-xs sm:text-sm text-ebc-ivory/85">
+                      {lang === 'fr'
+                        ? 'Pour éviter les participations multiples, une seule tentative est autorisée par appareil. Vous pouvez néanmoins consulter votre résultat personnel ci-dessous.'
+                        : 'To prevent multiple entries, only one attempt is allowed per device. You can still view your personal result below.'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Primary CTA & Secondary Leaderboard / Result links */}
+              <div className="flex flex-wrap items-center gap-4">
+                {cachedParticipation ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={onViewMyResult}
+                      className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl text-base font-bold bg-ebc-red text-ebc-on-red shadow-xl transition-all hover:brightness-110 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                      style={{
+                        boxShadow: '0 12px 28px -8px color-mix(in srgb, var(--ebc-red) 60%, transparent)',
+                      }}
+                    >
+                      <Award className="w-5 h-5" />
+                      <span>
+                        {lang === 'fr' ? 'VOIR MON RÉSULTAT' : 'VIEW MY RESULT'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!windowStatus.allowed || questionCount === 0}
+                      onClick={onStartQuiz}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-sm font-semibold text-ebc-ivory/80 border border-ebc-ivory/30 hover:bg-ebc-red/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                    >
+                      <Lock className="w-4 h-4 text-ebc-gold" />
+                      <span>
+                        {lang === 'fr' ? 'COMMENCER LE QUIZ' : 'START THE QUIZ'}
+                      </span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!windowStatus.allowed || questionCount === 0}
+                    onClick={onStartQuiz}
+                    className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl text-base font-bold bg-ebc-red text-ebc-on-red shadow-xl transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                    style={{
+                      boxShadow: '0 12px 28px -8px color-mix(in srgb, var(--ebc-red) 60%, transparent)',
+                    }}
+                  >
+                    <span>
+                      {lang === 'fr' ? 'COMMENCER LE QUIZ' : 'START THE QUIZ'}
+                    </span>
+                    <ArrowRight className="w-5 h-5" />
+                  </button>
+                )}
 
                 <button
                   type="button"
                   onClick={onOpenLeaderboard}
                   className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-sm font-semibold text-ebc-ivory border border-ebc-gold/40 hover:bg-ebc-gold/15 transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  {event.leaderboardPublic ? (
+                  {event.leaderboardShowPerformance !== false ? (
                     <Award className="w-4 h-4 text-ebc-gold" />
                   ) : (
                     <Lock className="w-4 h-4 text-ebc-gold" />
@@ -192,7 +249,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </button>
               </div>
 
-              {!event.leaderboardPublic && (
+              {event.leaderboardShowPerformance === false ? (
                 <p className="mt-3 text-xs text-ebc-ivory/75 flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-ebc-gold shrink-0" />
                   <span>
@@ -201,7 +258,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       : 'The leaderboard will only be visible once the quiz closes.'}
                   </span>
                 </p>
-              )}
+              ) : !event.leaderboardShowNames ? (
+                <p className="mt-3 text-xs text-ebc-ivory/75 flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-ebc-gold shrink-0" />
+                  <span>
+                    {lang === 'fr'
+                      ? 'Scores et temps visibles en direct · Noms et photos masqués jusqu’à la proclamation.'
+                      : 'Scores and times visible live · Names and photos hidden until proclamation.'}
+                  </span>
+                </p>
+              ) : null}
             </div>
           </motion.div>
 

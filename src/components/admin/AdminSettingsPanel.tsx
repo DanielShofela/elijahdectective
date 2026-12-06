@@ -45,8 +45,11 @@ export const AdminSettingsPanel: React.FC<AdminSettingsPanelProps> = ({
       quizActive: draft.quizActive,
       immediateCorrections: draft.immediateCorrections,
       publishCorrections: draft.publishCorrections,
-      leaderboardPublic: draft.leaderboardPublic,
-      leaderboardUnlocked: draft.leaderboardPublic,
+      leaderboardShowPerformance: draft.leaderboardShowPerformance,
+      leaderboardShowNames: draft.leaderboardShowNames,
+      leaderboardShowPhotos: draft.leaderboardShowPhotos,
+      leaderboardPublic: Boolean(draft.leaderboardShowPerformance),
+      leaderboardUnlocked: Boolean(draft.leaderboardShowNames),
       maxAttemptsPerName: draft.maxAttemptsPerName,
       autoAdvanceSeconds: draft.autoAdvanceSeconds,
       timerEnabled: draft.timerEnabled,
@@ -218,33 +221,84 @@ export const AdminSettingsPanel: React.FC<AdminSettingsPanelProps> = ({
             </label>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[#1B100C] border border-ebc-gold/35 space-y-2">
+          <div className="p-3.5 rounded-xl bg-[#1B100C] border border-ebc-gold/35 space-y-3">
             <label className="flex items-start gap-3 cursor-pointer text-sm text-[#F3E9D9]">
               <input
                 type="checkbox"
-                checked={draft.leaderboardPublic}
+                checked={draft.leaderboardShowPerformance}
                 onChange={(e) =>
                   setDraft({
                     ...draft,
+                    leaderboardShowPerformance: e.target.checked,
                     leaderboardPublic: e.target.checked,
-                    leaderboardUnlocked: e.target.checked,
                   })
                 }
                 className="accent-ebc-gold w-4 h-4 mt-0.5 shrink-0"
               />
               <span>
                 <span className="inline-flex items-center gap-1.5 font-bold text-xs sm:text-sm">
-                  {draft.leaderboardPublic ? (
+                  {draft.leaderboardShowPerformance ? (
                     <Unlock className="w-3.5 h-3.5 text-emerald-400" />
                   ) : (
                     <Lock className="w-3.5 h-3.5 text-[#D6A354]" />
                   )}
-                  Activer la visibilité du classement pour les utilisateurs
+                  Afficher le classement des performances (scores & temps)
                 </span>
                 <span className="block text-xs text-[#F3E9D9]/75 mt-0.5">
-                  {draft.leaderboardPublic
-                    ? 'Activé : le classement est actuellement visible par tous les participants.'
-                    : 'Désactivé : les utilisateurs voient le message « Le classement ne sera visible qu’à la clôture du questionnaire ».'}
+                  Affiche toutes les participations classées du meilleur score au plus faible (score et temps visibles).
+                </span>
+              </span>
+            </label>
+
+            <label className="flex items-start gap-3 cursor-pointer text-sm text-[#F3E9D9] pt-2 border-t border-ebc-gold/15">
+              <input
+                type="checkbox"
+                checked={draft.leaderboardShowNames}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    leaderboardShowNames: e.target.checked,
+                    leaderboardUnlocked: e.target.checked,
+                    leaderboardShowPhotos: e.target.checked ? draft.leaderboardShowPhotos : false,
+                  })
+                }
+                className="accent-ebc-gold w-4 h-4 mt-0.5 shrink-0"
+              />
+              <span>
+                <span className="inline-flex items-center gap-1.5 font-bold text-xs sm:text-sm">
+                  {draft.leaderboardShowNames ? (
+                    <Unlock className="w-3.5 h-3.5 text-emerald-400" />
+                  ) : (
+                    <Lock className="w-3.5 h-3.5 text-[#D6A354]" />
+                  )}
+                  Révéler les noms des participants (Jour de proclamation)
+                </span>
+                <span className="block text-xs text-[#F3E9D9]/75 mt-0.5">
+                  {draft.leaderboardShowNames
+                    ? 'Activé : les noms sont visibles sur le classement.'
+                    : 'Masqué jusqu’à la proclamation : les identités sont remplacées par « Participant #01 · Identité masquée ».'}
+                </span>
+              </span>
+            </label>
+
+            <label className="flex items-start gap-3 cursor-pointer text-sm text-[#F3E9D9] pt-2 border-t border-ebc-gold/15">
+              <input
+                type="checkbox"
+                checked={draft.leaderboardShowPhotos}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    leaderboardShowPhotos: e.target.checked,
+                  })
+                }
+                className="accent-ebc-gold w-4 h-4 mt-0.5 shrink-0"
+              />
+              <span>
+                <span className="font-bold text-xs sm:text-sm block">
+                  Afficher les photos du Top 3 (si consentement & noms révélés)
+                </span>
+                <span className="block text-xs text-[#F3E9D9]/75 mt-0.5">
+                  Laissez décoché jusqu’au jour de la proclamation pour garder les photos totalement masquées.
                 </span>
               </span>
             </label>

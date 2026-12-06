@@ -84,6 +84,7 @@ service cloud.firestore {
           'churchLogoUrl', 'programLogoUrl', 'backgroundImageUrl', 'heroPosterUrl',
           'openAt', 'closeAt', 'closeOnEndDate', 'registrationsOpen', 'quizActive', 'maxAttemptsPerName',
           'immediateCorrections', 'publishCorrections', 'leaderboardPublic', 'leaderboardUnlocked',
+          'leaderboardShowPerformance', 'leaderboardShowNames',
           'leaderboardShowPhotos', 'leaderboardShowScores', 'leaderboardShowTimes',
           'timerEnabled', 'timerMode', 'timerDurationSeconds', 'autoAdvanceSeconds',
           'questionCount', 'totalPossiblePoints', 'updatedAt'
@@ -122,6 +123,8 @@ service cloud.firestore {
         data.publishCorrections is bool &&
         data.leaderboardPublic is bool &&
         (!('leaderboardUnlocked' in data) || data.leaderboardUnlocked is bool) &&
+        (!('leaderboardShowPerformance' in data) || data.leaderboardShowPerformance is bool) &&
+        (!('leaderboardShowNames' in data) || data.leaderboardShowNames is bool) &&
         (!('leaderboardShowPhotos' in data) || data.leaderboardShowPhotos is bool) &&
         (!('leaderboardShowScores' in data) || data.leaderboardShowScores is bool) &&
         (!('leaderboardShowTimes' in data) || data.leaderboardShowTimes is bool) &&
@@ -248,6 +251,28 @@ service cloud.firestore {
         data.publicPhotoUrl is string && data.publicPhotoUrl.size() <= 300000 &&
         data.photoConsent is bool &&
         (data.photoConsent == true || data.publicPhotoUrl == '') &&
+        data.score is int && data.score >= 0 && data.score <= 100000 &&
+        data.maxPoints is int && data.maxPoints >= 0 && data.maxPoints <= 100000 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 200 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 200 &&
+        data.percentage is int && data.percentage >= 0 && data.percentage <= 100 &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        data.completedAt is timestamp;
+    }
+
+    function isValidScoreboardEntry(data, attemptId) {
+      return data.keys().hasAll([
+          'eventId', 'attemptId', 'score', 'maxPoints',
+          'correctCount', 'totalQuestions', 'percentage',
+          'durationSeconds', 'completedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventId', 'attemptId', 'score', 'maxPoints',
+          'correctCount', 'totalQuestions', 'percentage',
+          'durationSeconds', 'completedAt'
+        ]) &&
+        isValidId(data.eventId) &&
+        data.attemptId is string && data.attemptId == attemptId && isValidId(data.attemptId) &&
         data.score is int && data.score >= 0 && data.score <= 100000 &&
         data.maxPoints is int && data.maxPoints >= 0 && data.maxPoints <= 100000 &&
         data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 200 &&
@@ -404,20 +429,20 @@ service cloud.firestore {
       }
     }
 
-    // Public leaderboard entries (consent-gated photos, admin-gated visibility)
+    // Identity-bearing leaderboard entries (strictly locked until admin reveals names/photos for proclamation)
     match /leaderboard/{attemptId} {
       allow get: if isValidId(attemptId) && (
         isAdmin() ||
         resource == null ||
         isDemoEventUnseeded(existing().eventId) || (
-          get(/databases/$(database)/documents/events/$(existing().eventId)).data.leaderboardPublic == true &&
-          get(/databases/$(database)/documents/events/$(existing().eventId)).data.get('leaderboardUnlocked', false) == true
+          get(/databases/$(database)/documents/events/$(existing().eventId)).data.get('leaderboardUnlocked', false) == true &&
+          get(/databases/$(database)/documents/events/$(existing().eventId)).data.get('leaderboardShowNames', false) == true
         )
       );
       allow list: if isAdmin() ||
         isDemoEventUnseeded(resource.data.eventId) || (
-          get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.leaderboardPublic == true &&
-          get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.get('leaderboardUnlocked', false) == true
+          get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.get('leaderboardUnlocked', false) == true &&
+          get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.get('leaderboardShowNames', false) == true
         );
       allow create: if isValidId(attemptId) && isValidLeaderboardEntry(incoming(), attemptId) && (
         isAdmin() || (
@@ -430,6 +455,31 @@ service cloud.firestore {
         )
       );
       allow update: if isValidId(attemptId) && isValidLeaderboardEntry(incoming(), attemptId) && isAdmin();
+      allow delete: if isValidId(attemptId) && isAdmin();
+    }
+
+    // Zero-PII anonymized performance scoreboard (only score, accuracy, and completion duration; never stores names or photos)
+    match /scoreboard/{attemptId} {
+      allow get: if isValidId(attemptId) && (
+        isAdmin() ||
+        resource == null ||
+        isDemoEventUnseeded(existing().eventId) ||
+        get(/databases/$(database)/documents/events/$(existing().eventId)).data.get('leaderboardShowPerformance', true) == true
+      );
+      allow list: if isAdmin() ||
+        isDemoEventUnseeded(resource.data.eventId) ||
+        get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.get('leaderboardShowPerformance', true) == true;
+      allow create: if isValidId(attemptId) && isValidScoreboardEntry(incoming(), attemptId) && (
+        isAdmin() || (
+          incoming().completedAt == request.time &&
+          exists(/databases/$(database)/documents/attempts/$(attemptId)) &&
+          getAfter(/databases/$(database)/documents/attempts/$(attemptId)).data.status == 'completed' &&
+          getAfter(/databases/$(database)/documents/attempts/$(attemptId)).data.eventId == incoming().eventId &&
+          getAfter(/databases/$(database)/documents/attempts/$(attemptId)).data.score == incoming().score &&
+          getAfter(/databases/$(database)/documents/attempts/$(attemptId)).data.durationSeconds == incoming().durationSeconds
+        )
+      );
+      allow update: if isValidId(attemptId) && isValidScoreboardEntry(incoming(), attemptId) && isAdmin();
       allow delete: if isValidId(attemptId) && isAdmin();
     }
   }

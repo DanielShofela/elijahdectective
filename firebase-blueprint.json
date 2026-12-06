@@ -172,6 +172,12 @@
         "leaderboardUnlocked": {
           "type": "boolean"
         },
+        "leaderboardShowPerformance": {
+          "type": "boolean"
+        },
+        "leaderboardShowNames": {
+          "type": "boolean"
+        },
         "leaderboardShowPhotos": {
           "type": "boolean"
         },
@@ -538,6 +544,58 @@
         "durationSeconds",
         "completedAt"
       ]
+    },
+    "ScoreboardEntry": {
+      "title": "ScoreboardEntry",
+      "description": "Zero-PII anonymized performance standings entry containing only score, accuracy, and completion duration.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "attemptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "score": {
+          "type": "integer"
+        },
+        "maxPoints": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "totalQuestions": {
+          "type": "integer"
+        },
+        "percentage": {
+          "type": "integer"
+        },
+        "durationSeconds": {
+          "type": "integer"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "eventId",
+        "attemptId",
+        "score",
+        "maxPoints",
+        "correctCount",
+        "totalQuestions",
+        "percentage",
+        "durationSeconds",
+        "completedAt"
+      ]
     }
   },
   "firestore": {
@@ -571,7 +629,11 @@
     },
     "/leaderboard/{attemptId}": {
       "schema": { "$ref": "#/entities/LeaderboardEntry" },
-      "description": "Public leaderboard entries with consent-gated photos."
+      "description": "Identity-bearing leaderboard entries strictly gated until admin proclamation reveal."
+    },
+    "/scoreboard/{attemptId}": {
+      "schema": { "$ref": "#/entities/ScoreboardEntry" },
+      "description": "Zero-PII anonymized performance leaderboard entries sorted by score and time."
     }
   }
 }

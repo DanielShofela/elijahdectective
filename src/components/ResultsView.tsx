@@ -182,7 +182,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             </p>
           )}
 
-          {!event.leaderboardPublic && (
+          {event.leaderboardShowPerformance === false ? (
             <div className="mx-auto max-w-xl p-3.5 rounded-xl bg-ebc-gold/15 border border-ebc-gold/45 flex items-center justify-center gap-2 text-xs sm:text-sm font-medium text-ebc-card-ink text-center">
               <Lock className="w-4 h-4 text-ebc-red shrink-0" />
               <span>
@@ -191,7 +191,16 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   : `The leaderboard will only be visible once the quiz closes (${deadlineShort}).`}
               </span>
             </div>
-          )}
+          ) : !event.leaderboardShowNames ? (
+            <div className="mx-auto max-w-xl p-3.5 rounded-xl bg-ebc-gold/15 border border-ebc-gold/45 flex items-center justify-center gap-2 text-xs sm:text-sm font-medium text-ebc-card-ink text-center">
+              <Lock className="w-4 h-4 text-ebc-red shrink-0" />
+              <span>
+                {lang === 'fr'
+                  ? 'Le classement des performances (scores et temps) est visible. Les noms et photos restent masqués jusqu’au jour de la proclamation.'
+                  : 'Performance standings (scores and times) are visible. Names and photos stay hidden until proclamation day.'}
+              </span>
+            </div>
+          ) : null}
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             {event.publishCorrections && (
@@ -218,7 +227,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               </button>
             )}
 
-            {event.leaderboardPublic && (
+            {event.leaderboardShowPerformance !== false && (
               <button
                 type="button"
                 onClick={onOpenLeaderboard}

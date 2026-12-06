@@ -2,11 +2,15 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   Download,
+  Eye,
+  EyeOff,
+  Lock,
   RefreshCw,
   Search,
   ShieldCheck,
   ShieldOff,
   Trash2,
+  Unlock,
   User,
 } from 'lucide-react';
 import type { LeaderboardEntry, QuizAttemptSummary, QuizEvent } from '../../types/quiz';
@@ -96,7 +100,8 @@ export const AdminParticipantsPanel: React.FC<AdminParticipantsPanelProps> = ({
 
   const togglePublicField = async (
     field:
-      | 'leaderboardPublic'
+      | 'leaderboardShowPerformance'
+      | 'leaderboardShowNames'
       | 'leaderboardShowPhotos'
       | 'leaderboardShowScores'
       | 'leaderboardShowTimes'
@@ -107,13 +112,34 @@ export const AdminParticipantsPanel: React.FC<AdminParticipantsPanelProps> = ({
       await onUpdateEventVisibility({
         ...event,
         [field]: nextVal,
-        ...(field === 'leaderboardPublic' ? { leaderboardUnlocked: nextVal } : {}),
+        ...(field === 'leaderboardShowPerformance' ? { leaderboardPublic: nextVal } : {}),
+        ...(field === 'leaderboardShowNames' ? { leaderboardUnlocked: nextVal } : {}),
       });
     } catch (err) {
       setErrorMsg(
         err instanceof Error
           ? err.message
           : 'Impossible de mettre à jour la visibilité du classement.'
+      );
+    }
+  };
+
+  const handleToggleProclamationIdentities = async (reveal: boolean) => {
+    setErrorMsg(null);
+    try {
+      await onUpdateEventVisibility({
+        ...event,
+        leaderboardShowPerformance: true,
+        leaderboardPublic: true,
+        leaderboardShowNames: reveal,
+        leaderboardUnlocked: reveal,
+        leaderboardShowPhotos: reveal,
+      });
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Impossible de mettre à jour le mode proclamation.'
       );
     }
   };
@@ -242,28 +268,72 @@ export const AdminParticipantsPanel: React.FC<AdminParticipantsPanelProps> = ({
       )}
 
       {/* Public Leaderboard Privacy & Columns Config */}
-      <div className="dark-parchment-panel rounded-2xl p-5 border border-ebc-gold/25">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <p className="text-xs font-bold uppercase tracking-wider text-ebc-gold">
-            Visibilité publique du classement
-          </p>
-          <span
-            className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold ${
-              event.leaderboardPublic
-                ? 'bg-emerald-900/80 text-emerald-200 border border-emerald-500/40'
-                : 'bg-[#1B100C] text-[#D6A354] border border-ebc-gold/35'
-            }`}
-          >
-            {event.leaderboardPublic ? 'Visible par les utilisateurs' : 'Masqué jusqu’à la clôture'}
-          </span>
+      <div className="dark-parchment-panel rounded-2xl p-5 border border-ebc-gold/25 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-ebc-gold">
+              Visibilité du classement & Jour de proclamation
+            </p>
+            <p className="text-xs text-ebc-ivory/70 mt-0.5">
+              Par défaut, seuls les scores, le temps et les rangs sont visibles ; les noms et photos sont masqués jusqu’à la proclamation.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold ${
+                event.leaderboardShowNames
+                  ? 'bg-emerald-900/80 text-emerald-200 border border-emerald-500/40'
+                  : 'bg-[#1B100C] text-[#D6A354] border border-ebc-gold/35'
+              }`}
+            >
+              {event.leaderboardShowNames ? (
+                <>
+                  <Unlock className="w-3 h-3" />
+                  Noms révélés (Proclamation)
+                </>
+              ) : (
+                <>
+                  <Lock className="w-3 h-3" />
+                  Noms & photos masqués
+                </>
+              )}
+            </span>
+
+            <button
+              type="button"
+              onClick={() =>
+                void handleToggleProclamationIdentities(!event.leaderboardShowNames)
+              }
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                event.leaderboardShowNames
+                  ? 'bg-red-950/85 border border-red-400/45 text-red-100 hover:bg-red-900'
+                  : 'bg-ebc-gold text-ebc-on-gold hover:brightness-105'
+              }`}
+            >
+              {event.leaderboardShowNames ? (
+                <>
+                  <EyeOff className="w-3.5 h-3.5" />
+                  <span>Masquer noms & photos</span>
+                </>
+              ) : (
+                <>
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Révéler noms & photos (Proclamation)</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-4 text-xs text-ebc-ivory">
+
+        <div className="flex flex-wrap gap-x-5 gap-y-2.5 text-xs text-ebc-ivory pt-1 border-t border-ebc-gold/15">
           {(
             [
-              ['leaderboardPublic', 'Activer la visibilité du classement pour les utilisateurs'],
-              ['leaderboardShowPhotos', 'Afficher photos du Top 3 (si consentement)'],
-              ['leaderboardShowScores', 'Afficher scores'],
-              ['leaderboardShowTimes', 'Afficher temps'],
+              ['leaderboardShowPerformance', 'Afficher le classement des performances (toutes participations)'],
+              ['leaderboardShowNames', 'Afficher les noms des participants'],
+              ['leaderboardShowPhotos', 'Afficher les photos du Top 3 (si consentement & noms révélés)'],
+              ['leaderboardShowScores', 'Afficher colonne Score'],
+              ['leaderboardShowTimes', 'Afficher colonne Temps'],
             ] as const
           ).map(([field, label]) => (
             <label key={field} className="inline-flex items-center gap-2 cursor-pointer">

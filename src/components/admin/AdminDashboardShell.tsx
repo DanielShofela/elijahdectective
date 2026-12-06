@@ -28,6 +28,7 @@ import {
   saveEventConfig,
   saveQuestionWithSolution,
   seedDemoDataToFirestore,
+  syncMissingScoreboardEntries,
 } from '../../services/quizService';
 import type {
   AdminTab,
@@ -36,6 +37,7 @@ import type {
   QuizAttemptSummary,
   QuizEvent,
 } from '../../types/quiz';
+import { getDeviceParticipation } from '../../utils/deviceParticipationCache';
 import { formatClosingDeadline, isEventWindowOpen } from '../../utils/quizLogic';
 import { AdminBrandingPanel } from './AdminBrandingPanel';
 import { AdminParticipantsPanel } from './AdminParticipantsPanel';
@@ -48,6 +50,7 @@ interface AdminDashboardShellProps {
   lang: Language;
   onEventUpdated: (updated: QuizEvent, seededNow?: boolean) => void;
   onQuestionsUpdated: () => Promise<void>;
+  onDeviceCacheCleared: () => void;
   onPreviewParticipant: () => void;
   onSignedOut: () => void;
 }
@@ -58,6 +61,7 @@ export const AdminDashboardShell: React.FC<AdminDashboardShellProps> = ({
   lang,
   onEventUpdated,
   onQuestionsUpdated,
+  onDeviceCacheCleared,
   onPreviewParticipant,
   onSignedOut,
 }) => {
@@ -79,6 +83,9 @@ export const AdminDashboardShell: React.FC<AdminDashboardShellProps> = ({
       ]);
       setQuestions(qList);
       setAttempts(attList);
+      if (isSeededInDb) {
+        void syncMissingScoreboardEntries(event.id, attList);
+      }
     } catch (err) {
       setActionError(
         err instanceof Error
@@ -223,6 +230,9 @@ export const AdminDashboardShell: React.FC<AdminDashboardShellProps> = ({
       await deleteAttemptAndLeaderboard(attempt.id);
       await resetParticipantStat(attempt.eventId, attempt.fullName);
       setAttempts((prev) => prev.filter((item) => item.id !== attempt.id));
+      if (getDeviceParticipation(event.id)?.summary.id === attempt.id) {
+        onDeviceCacheCleared();
+      }
     } catch (err) {
       const msg =
         err instanceof Error
@@ -238,6 +248,7 @@ export const AdminDashboardShell: React.FC<AdminDashboardShellProps> = ({
     try {
       await deleteAllEventParticipations(event.id);
       setAttempts([]);
+      onDeviceCacheCleared();
     } catch (err) {
       const msg =
         err instanceof Error
@@ -437,9 +448,11 @@ export const AdminDashboardShell: React.FC<AdminDashboardShellProps> = ({
                     {`Fin : ${formatClosingDeadline(event.closeAt || '2026-12-09T23:59', 'fr', 'short')}`}
                   </p>
                   <p className="text-xs text-ebc-ivory/65 mt-0.5">
-                    {event.leaderboardPublic
-                      ? 'Classement visible'
-                      : 'Classement masqué'}
+                    {event.leaderboardShowPerformance === false
+                      ? 'Classement fermé'
+                      : event.leaderboardShowNames
+                        ? 'Proclamation : noms visibles'
+                        : 'Anonyme (scores & temps)'}
                   </p>
                 </div>
               </div>

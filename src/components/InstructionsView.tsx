@@ -11,9 +11,11 @@ import {
   Loader2,
   Lock,
   Shield,
+  ShieldAlert,
   User,
 } from 'lucide-react';
 import type { Language, ParticipantDraft, QuizEvent } from '../types/quiz';
+import type { CachedParticipationRecord } from '../utils/deviceParticipationCache';
 import { formatDuration, isEventWindowOpen } from '../utils/quizLogic';
 
 interface InstructionsViewProps {
@@ -22,8 +24,10 @@ interface InstructionsViewProps {
   draft: ParticipantDraft;
   questionCount: number;
   totalPoints: number;
+  cachedParticipation: CachedParticipationRecord | null;
   onEditIdentity: () => void;
   onBackHome: () => void;
+  onViewMyResult: () => void;
   onStartActualQuiz: () => Promise<void>;
 }
 
@@ -33,8 +37,10 @@ export const InstructionsView: React.FC<InstructionsViewProps> = ({
   draft,
   questionCount,
   totalPoints,
+  cachedParticipation,
   onEditIdentity,
   onBackHome,
+  onViewMyResult,
   onStartActualQuiz,
 }) => {
   const [starting, setStarting] = useState(false);
@@ -87,6 +93,48 @@ export const InstructionsView: React.FC<InstructionsViewProps> = ({
           >
             {lang === 'fr' ? 'Retour à l’accueil' : 'Back to Home'}
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (cachedParticipation) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-14 text-center">
+        <div
+          role="alert"
+          className="parchment-card rounded-2xl p-8 sm:p-10 border border-ebc-gold/50 space-y-5 shadow-xl"
+        >
+          <div className="mx-auto w-14 h-14 rounded-full bg-ebc-red/12 flex items-center justify-center text-ebc-red">
+            <ShieldAlert className="w-7 h-7" />
+          </div>
+          <h1 className="text-2xl font-display font-bold text-ebc-card-ink">
+            {lang === 'fr'
+              ? 'Participation déjà enregistrée sur cet appareil'
+              : 'Quiz Already Completed on This Device'}
+          </h1>
+          <p className="text-sm text-ebc-card-muted">
+            {lang === 'fr'
+              ? `Cet appareil a déjà terminé le quiz au nom de « ${cachedParticipation.summary.fullName} ». Pour éviter les participations multiples, vous ne pouvez pas relancer le questionnaire.`
+              : `This device has already completed the quiz under “${cachedParticipation.summary.fullName}”. To prevent multiple entries, restarting the quiz is not allowed.`}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onViewMyResult}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-ebc-red text-ebc-on-red text-sm font-bold cursor-pointer"
+            >
+              <Award className="w-4 h-4" />
+              <span>{lang === 'fr' ? 'Consulter mon résultat' : 'View My Result'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="px-5 py-3 rounded-xl border border-ebc-card-muted/30 text-ebc-card-ink text-sm font-semibold cursor-pointer"
+            >
+              {lang === 'fr' ? 'Retour à l’accueil' : 'Back to Home'}
+            </button>
+          </div>
         </div>
       </div>
     );

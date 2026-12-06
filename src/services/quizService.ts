@@ -131,16 +131,24 @@ export function parseEventDoc(id: string, data: Record<string, unknown>): QuizEv
       data.publishCorrections !== undefined
         ? Boolean(data.publishCorrections)
         : DEFAULT_EVENT.publishCorrections,
+    leaderboardShowPerformance:
+      data.leaderboardShowPerformance !== undefined
+        ? Boolean(data.leaderboardShowPerformance)
+        : DEFAULT_EVENT.leaderboardShowPerformance,
+    leaderboardShowNames:
+      data.leaderboardShowNames !== undefined ? Boolean(data.leaderboardShowNames) : false,
     leaderboardUnlocked:
-      data.leaderboardUnlocked !== undefined ? Boolean(data.leaderboardUnlocked) : false,
-    leaderboardPublic:
-      data.leaderboardUnlocked !== undefined
-        ? Boolean(data.leaderboardPublic) && Boolean(data.leaderboardUnlocked)
+      data.leaderboardShowNames !== undefined
+        ? Boolean(data.leaderboardShowNames) && Boolean(data.leaderboardUnlocked)
         : false,
+    leaderboardPublic:
+      data.leaderboardShowPerformance !== undefined
+        ? Boolean(data.leaderboardShowPerformance)
+        : DEFAULT_EVENT.leaderboardShowPerformance,
     leaderboardShowPhotos:
-      data.leaderboardShowPhotos !== undefined
+      data.leaderboardShowNames !== undefined && data.leaderboardShowPhotos !== undefined
         ? Boolean(data.leaderboardShowPhotos)
-        : DEFAULT_EVENT.leaderboardShowPhotos,
+        : false,
     leaderboardShowScores:
       data.leaderboardShowScores !== undefined
         ? Boolean(data.leaderboardShowScores)
@@ -200,8 +208,10 @@ export function buildEventFirestorePayload(
     maxAttemptsPerName: Math.max(1, Math.min(50, Math.round(event.maxAttemptsPerName || 1))),
     immediateCorrections: Boolean(event.immediateCorrections),
     publishCorrections: Boolean(event.publishCorrections),
-    leaderboardPublic: Boolean(event.leaderboardPublic),
-    leaderboardUnlocked: Boolean(event.leaderboardPublic),
+    leaderboardPublic: Boolean(event.leaderboardShowPerformance),
+    leaderboardUnlocked: Boolean(event.leaderboardShowNames),
+    leaderboardShowPerformance: Boolean(event.leaderboardShowPerformance),
+    leaderboardShowNames: Boolean(event.leaderboardShowNames),
     leaderboardShowPhotos: Boolean(event.leaderboardShowPhotos),
     leaderboardShowScores: Boolean(event.leaderboardShowScores),
     leaderboardShowTimes: Boolean(event.leaderboardShowTimes),
@@ -485,6 +495,7 @@ export async function completeQuizAttempt(params: {
 }): Promise<void> {
   const attemptRef = doc(db, 'attempts', params.attemptId);
   const leaderboardRef = doc(db, 'leaderboard', params.attemptId);
+  const scoreboardRef = doc(db, 'scoreboard', params.attemptId);
 
   try {
     const batch = writeBatch(db);
@@ -516,6 +527,18 @@ export async function completeQuizAttempt(params: {
       completedAt: serverTimestamp(),
     });
 
+    batch.set(scoreboardRef, {
+      eventId: params.eventId,
+      attemptId: params.attemptId,
+      score: params.score,
+      maxPoints: params.maxPoints,
+      correctCount: params.correctCount,
+      totalQuestions: params.totalQuestions,
+      percentage: params.percentage,
+      durationSeconds: params.durationSeconds,
+      completedAt: serverTimestamp(),
+    });
+
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `attempts/${params.attemptId}`);
@@ -523,18 +546,36 @@ export async function completeQuizAttempt(params: {
 }
 
 export async function fetchPublicLeaderboard(
-  eventId: string
+  eventId: string,
+  options: { includeIdentities: boolean } = { includeIdentities: false }
 ): Promise<LeaderboardEntry[]> {
-  const path = 'leaderboard';
+  const collectionName = options.includeIdentities ? 'leaderboard' : 'scoreboard';
   try {
     const q = query(
-      collection(db, 'leaderboard'),
+      collection(db, collectionName),
       where('eventId', '==', eventId),
-      limit(150)
+      limit(200)
     );
     const snap = await getDocs(q);
     const entries: LeaderboardEntry[] = snap.docs.map((d) => {
       const data = d.data();
+      if (!options.includeIdentities) {
+        return {
+          attemptId: d.id,
+          eventId: String(data.eventId),
+          fullName: '',
+          publicPhotoUrl: '',
+          photoConsent: false,
+          score: Number(data.score ?? 0),
+          maxPoints: Number(data.maxPoints ?? 0),
+          correctCount: Number(data.correctCount ?? 0),
+          totalQuestions: Number(data.totalQuestions ?? 0),
+          percentage: Number(data.percentage ?? 0),
+          durationSeconds: Number(data.durationSeconds ?? 0),
+          completedAtIso: tsToIso(data.completedAt),
+          isAnonymous: true,
+        };
+      }
       const consent = Boolean(data.photoConsent);
       return {
         attemptId: d.id,
@@ -549,11 +590,48 @@ export async function fetchPublicLeaderboard(
         percentage: Number(data.percentage ?? 0),
         durationSeconds: Number(data.durationSeconds ?? 0),
         completedAtIso: tsToIso(data.completedAt),
+        isAnonymous: false,
       };
     });
     return sortLeaderboardEntries(entries);
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
+    handleFirestoreError(error, OperationType.LIST, collectionName);
+  }
+}
+
+export async function syncMissingScoreboardEntries(
+  eventId: string,
+  attempts: QuizAttemptSummary[]
+): Promise<void> {
+  const completed = attempts.filter((a) => a.status === 'completed');
+  if (completed.length === 0) return;
+  try {
+    const existingSnap = await getDocs(
+      query(collection(db, 'scoreboard'), where('eventId', '==', eventId), limit(250))
+    );
+    const existingIds = new Set(existingSnap.docs.map((d) => d.id));
+    const missing = completed.filter((a) => !existingIds.has(a.id));
+    if (missing.length === 0) return;
+
+    for (let i = 0; i < missing.length; i += 400) {
+      const batch = writeBatch(db);
+      missing.slice(i, i + 400).forEach((a) => {
+        batch.set(doc(db, 'scoreboard', a.id), {
+          eventId: a.eventId,
+          attemptId: a.id,
+          score: a.score,
+          maxPoints: a.maxPoints,
+          correctCount: a.correctCount,
+          totalQuestions: Math.max(1, a.totalQuestions),
+          percentage: a.percentage,
+          durationSeconds: a.durationSeconds,
+          completedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+    }
+  } catch (err) {
+    console.warn('Scoreboard backfill skipped:', err);
   }
 }
 
@@ -936,6 +1014,7 @@ export async function deleteAttemptAndLeaderboard(attemptId: string): Promise<vo
     ansSnap.docs.forEach((ansDoc) => batch.delete(ansDoc.ref));
     batch.delete(doc(db, 'attempts', attemptId));
     batch.delete(doc(db, 'leaderboard', attemptId));
+    batch.delete(doc(db, 'scoreboard', attemptId));
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `attempts/${attemptId}`);
@@ -956,9 +1035,10 @@ export async function resetParticipantStat(
 
 export async function deleteAllEventParticipations(eventId: string): Promise<void> {
   try {
-    const [attSnap, lbSnap, statSnap] = await Promise.all([
+    const [attSnap, lbSnap, sbSnap, statSnap] = await Promise.all([
       getDocs(query(collection(db, 'attempts'), where('eventId', '==', eventId), limit(400))),
       getDocs(query(collection(db, 'leaderboard'), where('eventId', '==', eventId), limit(400))),
+      getDocs(query(collection(db, 'scoreboard'), where('eventId', '==', eventId), limit(400))),
       getDocs(
         query(collection(db, 'participantStats'), where('eventId', '==', eventId), limit(400))
       ),
@@ -973,6 +1053,7 @@ export async function deleteAllEventParticipations(eventId: string): Promise<voi
       refs.push(attDoc.ref);
     }
     lbSnap.docs.forEach((d) => refs.push(d.ref));
+    sbSnap.docs.forEach((d) => refs.push(d.ref));
     statSnap.docs.forEach((d) => refs.push(d.ref));
 
     for (let i = 0; i < refs.length; i += 400) {
