@@ -1,0 +1,422 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Camera,
+  Clock,
+  Crown,
+  Loader2,
+  Lock,
+  Medal,
+  RefreshCw,
+  Share2,
+  Trophy,
+  User,
+} from 'lucide-react';
+import type { Language, LeaderboardEntry, QuizEvent } from '../types/quiz';
+import { fetchPublicLeaderboard } from '../services/quizService';
+import { formatDuration, isLeaderboardPhotoVisible } from '../utils/quizLogic';
+import { ElijahChurchMark } from './BrandMark';
+
+interface LeaderboardViewProps {
+  event: QuizEvent;
+  lang: Language;
+  isAdminAuthed: boolean;
+  onBackHome: () => void;
+}
+
+export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
+  event,
+  lang,
+  isAdminAuthed,
+  onBackHome,
+}) => {
+  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [whatsappCaptureMode, setWhatsappCaptureMode] = useState(false);
+
+  const loadLeaderboard = async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const list = await fetchPublicLeaderboard(event.id);
+      setEntries(list);
+    } catch {
+      setErrorMsg(
+        lang === 'fr'
+          ? 'Impossible de charger le classement pour le moment.'
+          : 'Unable to load the leaderboard right now.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!event.leaderboardPublic && !isAdminAuthed) {
+      setLoading(false);
+      return;
+    }
+    void loadLeaderboard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event.id, event.leaderboardPublic, isAdminAuthed]);
+
+  if (!event.leaderboardPublic && !isAdminAuthed) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-16 text-center">
+        <div className="parchment-card rounded-2xl p-8 border border-ebc-gold/40 space-y-4">
+          <div className="mx-auto w-12 h-12 rounded-full bg-ebc-card-ink/10 flex items-center justify-center text-ebc-red">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h1 className="text-2xl font-display font-bold text-ebc-card-ink">
+            {lang === 'fr'
+              ? 'Classement en attente de publication'
+              : 'Leaderboard Pending Publication'}
+          </h1>
+          <p className="text-sm text-ebc-card-muted">
+            {lang === 'fr'
+              ? 'L’administrateur n’a pas encore activé l’affichage public du classement pour cet événement.'
+              : 'The administrator has not enabled public leaderboard viewing yet.'}
+          </p>
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="px-5 py-2.5 rounded-xl bg-ebc-red text-ebc-on-red text-sm font-semibold cursor-pointer"
+          >
+            {lang === 'fr' ? 'Retour à l’accueil' : 'Back to Home'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const topThree = entries.slice(0, 3);
+  const podiumOrder = [topThree[1], topThree[0], topThree[2]].filter(Boolean);
+
+  const renderAvatar = (entry: LeaderboardEntry, sizeClass: string, rank: number) => {
+    const canShowPhoto = isLeaderboardPhotoVisible(
+      rank,
+      event.leaderboardShowPhotos,
+      entry.photoConsent,
+      entry.publicPhotoUrl
+    );
+    if (canShowPhoto) {
+      return (
+        <img
+          src={entry.publicPhotoUrl}
+          alt={entry.fullName}
+          referrerPolicy="no-referrer"
+          className={`${sizeClass} rounded-2xl object-cover border-2 border-ebc-gold`}
+        />
+      );
+    }
+    return (
+      <div
+        className={`${sizeClass} rounded-2xl bg-ebc-dark border-2 border-ebc-gold/50 flex items-center justify-center text-ebc-gold`}
+      >
+        <User className="w-1/2 h-1/2" />
+      </div>
+    );
+  };
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
+      {/* Header Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-widest text-ebc-gold">
+            {lang === 'fr' ? event.programTitleFr : event.programTitleEn}
+          </p>
+          <h1 className="text-3xl sm:text-4xl font-display font-bold text-ebc-ivory mt-1">
+            {lang === 'fr' ? 'Classement Officiel' : 'Official Standings'}
+          </h1>
+          <p className="text-xs text-ebc-ivory/70 mt-1">
+            {lang === 'fr'
+              ? 'Classé par score le plus élevé, puis par temps le plus rapide. Seules les photos des 3 premiers (avec accord) sont affichées.'
+              : 'Ranked by highest score, then fastest completion time. Only the Top 3 winners’ photos (with permission) are displayed.'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setWhatsappCaptureMode((prev) => !prev)}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+              whatsappCaptureMode
+                ? 'bg-ebc-gold text-ebc-on-gold border-ebc-gold'
+                : 'border-ebc-gold/40 text-ebc-ivory hover:bg-white/10'
+            }`}
+          >
+            <Share2 className="w-4 h-4" />
+            <span>
+              {whatsappCaptureMode
+                ? lang === 'fr'
+                  ? 'Vue standard'
+                  : 'Standard View'
+                : lang === 'fr'
+                  ? 'Mode Capture WhatsApp'
+                  : 'WhatsApp Share Card'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void loadLeaderboard()}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold border border-ebc-gold/30 text-ebc-ivory hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>{lang === 'fr' ? 'Actualiser' : 'Refresh'}</span>
+          </button>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="dark-parchment-panel rounded-2xl p-12 text-center border border-ebc-gold/25">
+          <Loader2 className="w-8 h-8 text-ebc-gold animate-spin mx-auto mb-3" />
+          <p className="text-sm text-ebc-ivory/80">
+            {lang === 'fr' ? 'Chargement du classement...' : 'Loading standings...'}
+          </p>
+        </div>
+      ) : errorMsg ? (
+        <div className="parchment-card rounded-2xl p-8 text-center text-ebc-red">
+          {errorMsg}
+        </div>
+      ) : entries.length === 0 ? (
+        <div className="dark-parchment-panel rounded-2xl p-12 text-center border border-ebc-gold/25 space-y-3">
+          <Trophy className="w-10 h-10 text-ebc-gold mx-auto" />
+          <h2 className="text-xl font-display font-bold text-ebc-ivory">
+            {lang === 'fr'
+              ? 'Aucun résultat enregistré pour le moment'
+              : 'No results recorded yet'}
+          </h2>
+          <p className="text-sm text-ebc-ivory/70 max-w-md mx-auto">
+            {lang === 'fr'
+              ? 'Sois le premier détective biblique à terminer le grand quiz récapitulatif !'
+              : 'Be the first Bible detective to complete the grand recap quiz!'}
+          </p>
+        </div>
+      ) : whatsappCaptureMode ? (
+        /* Dedicated WhatsApp Poster Capture View */
+        <div
+          className="max-w-lg mx-auto rounded-3xl overflow-hidden border-2 border-ebc-gold shadow-2xl p-6 sm:p-8 space-y-6"
+          style={{
+            background: `linear-gradient(180deg, ${event.darkBgColor || '#281A15'} 0%, color-mix(in srgb, ${event.secondaryColor || '#4A3025'} 75%, ${event.darkBgColor || '#281A15'}) 50%, color-mix(in srgb, ${event.darkBgColor || '#281A15'} 82%, #000) 100%)`,
+          }}
+        >
+          <div className="flex items-center justify-between border-b border-ebc-gold/30 pb-4">
+            <ElijahChurchMark customLogoUrl={event.churchLogoUrl} compact />
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ebc-gold">
+              <Camera className="w-3.5 h-3.5" />
+              WhatsApp Edition
+            </span>
+          </div>
+
+          <div className="text-center space-y-1">
+            <p className="text-xs uppercase tracking-widest font-bold text-ebc-gold">
+              {lang === 'fr' ? event.programTitleFr : event.programTitleEn}
+            </p>
+            <h2 className="text-2xl font-display font-bold text-ebc-ivory">
+              {lang === 'fr' ? 'Palmarès Officiel' : 'Official Winners'}
+            </h2>
+          </div>
+
+          <div className="space-y-3">
+            {entries.slice(0, 8).map((entry, idx) => (
+              <div
+                key={entry.attemptId}
+                className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border ${
+                  idx === 0
+                    ? 'bg-ebc-gold/20 border-ebc-gold'
+                    : idx < 3
+                      ? 'bg-ebc-red/20 border-ebc-gold/50'
+                      : 'bg-black/25 border-white/10'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="font-mono-tabular font-bold text-lg w-7 text-center text-ebc-gold">
+                    #{idx + 1}
+                  </span>
+                  {renderAvatar(entry, 'w-11 h-11 shrink-0', idx + 1)}
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-ebc-ivory truncate">
+                      {entry.fullName}
+                    </p>
+                    <p className="text-xs text-ebc-ivory/70 tabular-nums">
+                      {entry.correctCount}/{entry.totalQuestions} · {entry.percentage}%
+                      {event.leaderboardShowTimes &&
+                        ` · ${formatDuration(entry.durationSeconds)}`}
+                    </p>
+                  </div>
+                </div>
+                {event.leaderboardShowScores && (
+                  <span className="font-mono-tabular font-bold text-base text-ebc-gold shrink-0">
+                    {entry.score} pts
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <p className="text-center text-[11px] text-ebc-ivory/65 pt-2 border-t border-ebc-gold/20">
+            Elijah Baptist Church · {event.eventName}
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Top 3 Special Podium */}
+          {topThree.length > 0 && (
+            <div
+              className={
+                topThree.length === 1
+                  ? 'max-w-sm mx-auto'
+                  : topThree.length === 2
+                    ? 'grid grid-cols-1 md:grid-cols-2 max-w-2xl mx-auto gap-4 items-end'
+                    : 'grid grid-cols-1 md:grid-cols-3 gap-4 items-end'
+              }
+            >
+              {(topThree.length === 2 ? topThree : podiumOrder).map((entry) => {
+                const rank = entries.findIndex((e) => e.attemptId === entry.attemptId) + 1;
+                const isFirst = rank === 1;
+                const isSecond = rank === 2;
+                const orderClass =
+                  topThree.length >= 3
+                    ? isFirst
+                      ? 'md:order-2 md:-translate-y-2'
+                      : isSecond
+                        ? 'md:order-1'
+                        : 'md:order-3'
+                    : '';
+                return (
+                  <div
+                    key={entry.attemptId}
+                    className={`rounded-2xl p-6 text-center border transition-transform ${orderClass} ${
+                      isFirst
+                        ? 'parchment-card border-ebc-gold shadow-2xl'
+                        : isSecond
+                          ? 'dark-parchment-panel border-ebc-gold/45'
+                          : 'dark-parchment-panel border-ebc-gold/30'
+                    }`}
+                  >
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest mb-3">
+                      {isFirst ? (
+                        <Crown className="w-5 h-5 text-ebc-red" />
+                      ) : (
+                        <Medal className="w-4 h-4 text-ebc-gold" />
+                      )}
+                      <span className={isFirst ? 'text-ebc-red' : 'text-ebc-gold'}>
+                        {rank === 1
+                          ? lang === 'fr'
+                            ? '1ère Place'
+                            : '1st Place'
+                          : rank === 2
+                            ? lang === 'fr'
+                              ? '2e Place'
+                              : '2nd Place'
+                            : lang === 'fr'
+                              ? '3e Place'
+                              : '3rd Place'}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-center mb-3">
+                      {renderAvatar(entry, isFirst ? 'w-20 h-20' : 'w-16 h-16', rank)}
+                    </div>
+
+                    <h2
+                      className={`text-lg font-display font-bold truncate ${
+                        isFirst ? 'text-ebc-card-ink' : 'text-ebc-ivory'
+                      }`}
+                    >
+                      {entry.fullName}
+                    </h2>
+
+                    <div className="mt-3 flex items-center justify-center gap-3 text-sm tabular-nums">
+                      {event.leaderboardShowScores && (
+                        <span
+                          className={`font-mono-tabular font-bold ${
+                            isFirst ? 'text-ebc-red' : 'text-ebc-gold'
+                          }`}
+                        >
+                          {entry.score} pts
+                        </span>
+                      )}
+                      {event.leaderboardShowTimes && (
+                        <span
+                          className={`inline-flex items-center gap-1 text-xs ${
+                            isFirst ? 'text-ebc-card-muted' : 'text-ebc-ivory/75'
+                          }`}
+                        >
+                          <Clock className="w-3.5 h-3.5" />
+                          {formatDuration(entry.durationSeconds)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Full Standings Table */}
+          <div className="dark-parchment-panel rounded-2xl border border-ebc-gold/25 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-ebc-gold/20 text-xs uppercase tracking-wider text-ebc-gold">
+                    <th className="py-3.5 px-4">{lang === 'fr' ? 'Rang' : 'Rank'}</th>
+                    <th className="py-3.5 px-4">
+                      {lang === 'fr' ? 'Participant' : 'Participant'}
+                    </th>
+                    <th className="py-3.5 px-4 text-right">
+                      {lang === 'fr' ? 'Réussite' : 'Accuracy'}
+                    </th>
+                    {event.leaderboardShowTimes && (
+                      <th className="py-3.5 px-4 text-right">
+                        {lang === 'fr' ? 'Temps' : 'Time'}
+                      </th>
+                    )}
+                    {event.leaderboardShowScores && (
+                      <th className="py-3.5 px-4 text-right">Score</th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-ebc-gold/10 text-sm">
+                  {entries.map((entry, idx) => (
+                    <tr
+                      key={entry.attemptId}
+                      className="hover:bg-white/5 transition-colors"
+                    >
+                      <td className="py-3 px-4 font-mono-tabular font-bold text-ebc-gold">
+                        #{String(idx + 1).padStart(2, '0')}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-3">
+                          {renderAvatar(entry, 'w-9 h-9 shrink-0', idx + 1)}
+                          <span className="font-semibold text-ebc-ivory">
+                            {entry.fullName}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono-tabular text-ebc-ivory/85">
+                        {entry.correctCount}/{entry.totalQuestions} ({entry.percentage}%)
+                      </td>
+                      {event.leaderboardShowTimes && (
+                        <td className="py-3 px-4 text-right font-mono-tabular text-ebc-ivory/85">
+                          {formatDuration(entry.durationSeconds)}
+                        </td>
+                      )}
+                      {event.leaderboardShowScores && (
+                        <td className="py-3 px-4 text-right font-mono-tabular font-bold text-ebc-gold">
+                          {entry.score} pts
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};

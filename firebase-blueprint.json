@@ -1,0 +1,571 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator account for Elijah Baptist Church quiz management.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "super_admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "QuizEvent": {
+      "title": "QuizEvent",
+      "description": "Configuration, bilingual copy, visual theme, and rules for a quiz event.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "eventName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "programTitleFr": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "programTitleEn": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "titleFr": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "titleEn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "subtitleFr": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "subtitleEn": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "taglineFr": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "taglineEn": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "descriptionFr": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "descriptionEn": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "confirmationMessageFr": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "confirmationMessageEn": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "primaryColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "maxLength": 7
+        },
+        "secondaryColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "maxLength": 7
+        },
+        "darkBgColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "maxLength": 7
+        },
+        "goldColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "maxLength": 7
+        },
+        "ivoryColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "maxLength": 7
+        },
+        "churchLogoUrl": {
+          "type": "string",
+          "maxLength": 400000
+        },
+        "programLogoUrl": {
+          "type": "string",
+          "maxLength": 400000
+        },
+        "backgroundImageUrl": {
+          "type": "string",
+          "maxLength": 400000
+        },
+        "heroPosterUrl": {
+          "type": "string",
+          "maxLength": 400000
+        },
+        "openAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "closeAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "registrationsOpen": {
+          "type": "boolean"
+        },
+        "quizActive": {
+          "type": "boolean"
+        },
+        "maxAttemptsPerName": {
+          "type": "integer"
+        },
+        "immediateCorrections": {
+          "type": "boolean"
+        },
+        "publishCorrections": {
+          "type": "boolean"
+        },
+        "leaderboardPublic": {
+          "type": "boolean"
+        },
+        "leaderboardShowPhotos": {
+          "type": "boolean"
+        },
+        "leaderboardShowScores": {
+          "type": "boolean"
+        },
+        "leaderboardShowTimes": {
+          "type": "boolean"
+        },
+        "timerEnabled": {
+          "type": "boolean"
+        },
+        "timerMode": {
+          "type": "string",
+          "enum": ["total", "per_question"]
+        },
+        "timerDurationSeconds": {
+          "type": "integer"
+        },
+        "autoAdvanceSeconds": {
+          "type": "integer"
+        },
+        "questionCount": {
+          "type": "integer"
+        },
+        "totalPossiblePoints": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "isPublished",
+        "eventName",
+        "titleFr",
+        "titleEn",
+        "registrationsOpen",
+        "quizActive",
+        "maxAttemptsPerName",
+        "immediateCorrections",
+        "publishCorrections",
+        "leaderboardPublic",
+        "timerEnabled",
+        "timerMode",
+        "timerDurationSeconds",
+        "autoAdvanceSeconds",
+        "questionCount",
+        "totalPossiblePoints",
+        "updatedAt"
+      ]
+    },
+    "QuizQuestion": {
+      "title": "QuizQuestion",
+      "description": "Publicly readable quiz prompt without answer keys or explanations.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "characterTag": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "questionFr": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 600
+        },
+        "questionEn": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 600
+        },
+        "optionsFr": {
+          "type": "array",
+          "description": "Exactly 4 French answer choices."
+        },
+        "optionsEn": {
+          "type": "array",
+          "description": "Exactly 4 English answer choices."
+        },
+        "points": {
+          "type": "integer"
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 400000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "eventId",
+        "order",
+        "published",
+        "questionFr",
+        "questionEn",
+        "optionsFr",
+        "optionsEn",
+        "points",
+        "updatedAt"
+      ]
+    },
+    "QuestionSolution": {
+      "title": "QuestionSolution",
+      "description": "Protected answer index, biblical explanation, and scripture reference.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "questionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "correctIndex": {
+          "type": "integer"
+        },
+        "explanationFr": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "explanationEn": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "eventId",
+        "questionId",
+        "correctIndex",
+        "explanationFr",
+        "explanationEn",
+        "reference",
+        "updatedAt"
+      ]
+    },
+    "ParticipantStat": {
+      "title": "ParticipantStat",
+      "description": "Server-validated attempt counter per normalized participant name to enforce attempt limits without exposing PII.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "normalizedName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "attemptCount": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["eventId", "normalizedName", "attemptCount", "updatedAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Participant attempt session, photo consent, timing, and locked final score.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "normalizedName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 300000
+        },
+        "photoConsent": {
+          "type": "boolean"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["fr", "en"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "completed"]
+        },
+        "score": {
+          "type": "integer"
+        },
+        "maxPoints": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "wrongCount": {
+          "type": "integer"
+        },
+        "totalQuestions": {
+          "type": "integer"
+        },
+        "percentage": {
+          "type": "integer"
+        },
+        "durationSeconds": {
+          "type": "integer"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "eventId",
+        "fullName",
+        "normalizedName",
+        "photoConsent",
+        "language",
+        "status",
+        "score",
+        "maxPoints",
+        "correctCount",
+        "wrongCount",
+        "totalQuestions",
+        "percentage",
+        "durationSeconds",
+        "startedAt"
+      ]
+    },
+    "AttemptAnswer": {
+      "title": "AttemptAnswer",
+      "description": "Immutable per-question answer recorded during a participant's quiz attempt.",
+      "type": "object",
+      "properties": {
+        "questionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "selectedIndex": {
+          "type": "integer"
+        },
+        "isCorrect": {
+          "type": "boolean"
+        },
+        "pointsEarned": {
+          "type": "integer"
+        },
+        "answeredAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["questionId", "selectedIndex", "isCorrect", "pointsEarned", "answeredAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public ranking projection respecting photo consent and admin visibility toggles.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "attemptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "publicPhotoUrl": {
+          "type": "string",
+          "maxLength": 300000
+        },
+        "photoConsent": {
+          "type": "boolean"
+        },
+        "score": {
+          "type": "integer"
+        },
+        "maxPoints": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "totalQuestions": {
+          "type": "integer"
+        },
+        "percentage": {
+          "type": "integer"
+        },
+        "durationSeconds": {
+          "type": "integer"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "eventId",
+        "attemptId",
+        "fullName",
+        "publicPhotoUrl",
+        "photoConsent",
+        "score",
+        "maxPoints",
+        "correctCount",
+        "totalQuestions",
+        "percentage",
+        "durationSeconds",
+        "completedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin accounts checked by Firestore security rules."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/QuizEvent" },
+      "description": "Event configurations, visual branding, and quiz settings."
+    },
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuizQuestion" },
+      "description": "Public question prompts and options (never contains answer keys)."
+    },
+    "/questionSolutions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuestionSolution" },
+      "description": "Protected answer keys, biblical explanations, and scripture references."
+    },
+    "/participantStats/{statId}": {
+      "schema": { "$ref": "#/entities/ParticipantStat" },
+      "description": "Attempt counter per normalized participant name for duplicate protection."
+    },
+    "/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Participant quiz sessions and terminal locked results."
+    },
+    "/attempts/{attemptId}/answers/{questionId}": {
+      "schema": { "$ref": "#/entities/AttemptAnswer" },
+      "description": "Immutable per-question participant answers."
+    },
+    "/leaderboard/{attemptId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public leaderboard entries with consent-gated photos."
+    }
+  }
+}

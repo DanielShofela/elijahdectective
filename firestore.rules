@@ -1,0 +1,430 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Global Hardened Primitives ===
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'daniel.shofela01@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    function isDemoEventUnseeded(eventId) {
+      return eventId == 'bible-detective-week-jour-7' &&
+        !exists(/databases/$(database)/documents/events/bible-detective-week-jour-7);
+    }
+
+    function isEventOpenForAttempt(eventId) {
+      return (
+        exists(/databases/$(database)/documents/events/$(eventId)) &&
+        get(/databases/$(database)/documents/events/$(eventId)).data.registrationsOpen == true &&
+        get(/databases/$(database)/documents/events/$(eventId)).data.quizActive == true
+      ) || isDemoEventUnseeded(eventId);
+    }
+
+    // === Entity Validation Blueprints ===
+    function isValidAdminUser(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.uid is string && data.uid == adminId && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        data.role in ['admin', 'super_admin'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidEvent(data, eventId) {
+      return data.keys().hasAll([
+          'id', 'isPublished', 'eventName', 'titleFr', 'titleEn',
+          'registrationsOpen', 'quizActive', 'maxAttemptsPerName',
+          'immediateCorrections', 'publishCorrections', 'leaderboardPublic',
+          'timerEnabled', 'timerMode', 'timerDurationSeconds', 'autoAdvanceSeconds',
+          'questionCount', 'totalPossiblePoints', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'isPublished', 'eventName', 'programTitleFr', 'programTitleEn',
+          'titleFr', 'titleEn', 'subtitleFr', 'subtitleEn',
+          'taglineFr', 'taglineEn', 'descriptionFr', 'descriptionEn',
+          'confirmationMessageFr', 'confirmationMessageEn',
+          'primaryColor', 'secondaryColor', 'darkBgColor', 'goldColor', 'ivoryColor',
+          'churchLogoUrl', 'programLogoUrl', 'backgroundImageUrl', 'heroPosterUrl',
+          'openAt', 'closeAt', 'registrationsOpen', 'quizActive', 'maxAttemptsPerName',
+          'immediateCorrections', 'publishCorrections', 'leaderboardPublic',
+          'leaderboardShowPhotos', 'leaderboardShowScores', 'leaderboardShowTimes',
+          'timerEnabled', 'timerMode', 'timerDurationSeconds', 'autoAdvanceSeconds',
+          'questionCount', 'totalPossiblePoints', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == eventId && isValidId(data.id) &&
+        data.isPublished is bool &&
+        data.eventName is string && data.eventName.size() >= 2 && data.eventName.size() <= 140 &&
+        (!('programTitleFr' in data) || (data.programTitleFr is string && data.programTitleFr.size() <= 120)) &&
+        (!('programTitleEn' in data) || (data.programTitleEn is string && data.programTitleEn.size() <= 120)) &&
+        data.titleFr is string && data.titleFr.size() >= 2 && data.titleFr.size() <= 140 &&
+        data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 140 &&
+        (!('subtitleFr' in data) || (data.subtitleFr is string && data.subtitleFr.size() <= 200)) &&
+        (!('subtitleEn' in data) || (data.subtitleEn is string && data.subtitleEn.size() <= 200)) &&
+        (!('taglineFr' in data) || (data.taglineFr is string && data.taglineFr.size() <= 240)) &&
+        (!('taglineEn' in data) || (data.taglineEn is string && data.taglineEn.size() <= 240)) &&
+        (!('descriptionFr' in data) || (data.descriptionFr is string && data.descriptionFr.size() <= 1200)) &&
+        (!('descriptionEn' in data) || (data.descriptionEn is string && data.descriptionEn.size() <= 1200)) &&
+        (!('confirmationMessageFr' in data) || (data.confirmationMessageFr is string && data.confirmationMessageFr.size() <= 500)) &&
+        (!('confirmationMessageEn' in data) || (data.confirmationMessageEn is string && data.confirmationMessageEn.size() <= 500)) &&
+        (!('primaryColor' in data) || isHexColor(data.primaryColor)) &&
+        (!('secondaryColor' in data) || isHexColor(data.secondaryColor)) &&
+        (!('darkBgColor' in data) || isHexColor(data.darkBgColor)) &&
+        (!('goldColor' in data) || isHexColor(data.goldColor)) &&
+        (!('ivoryColor' in data) || isHexColor(data.ivoryColor)) &&
+        (!('churchLogoUrl' in data) || (data.churchLogoUrl is string && data.churchLogoUrl.size() <= 400000)) &&
+        (!('programLogoUrl' in data) || (data.programLogoUrl is string && data.programLogoUrl.size() <= 400000)) &&
+        (!('backgroundImageUrl' in data) || (data.backgroundImageUrl is string && data.backgroundImageUrl.size() <= 400000)) &&
+        (!('heroPosterUrl' in data) || (data.heroPosterUrl is string && data.heroPosterUrl.size() <= 400000)) &&
+        (!('openAt' in data) || (data.openAt is string && data.openAt.size() <= 40)) &&
+        (!('closeAt' in data) || (data.closeAt is string && data.closeAt.size() <= 40)) &&
+        data.registrationsOpen is bool &&
+        data.quizActive is bool &&
+        data.maxAttemptsPerName is int && data.maxAttemptsPerName >= 1 && data.maxAttemptsPerName <= 50 &&
+        data.immediateCorrections is bool &&
+        data.publishCorrections is bool &&
+        data.leaderboardPublic is bool &&
+        (!('leaderboardShowPhotos' in data) || data.leaderboardShowPhotos is bool) &&
+        (!('leaderboardShowScores' in data) || data.leaderboardShowScores is bool) &&
+        (!('leaderboardShowTimes' in data) || data.leaderboardShowTimes is bool) &&
+        data.timerEnabled is bool &&
+        data.timerMode in ['total', 'per_question'] &&
+        data.timerDurationSeconds is int && data.timerDurationSeconds >= 5 && data.timerDurationSeconds <= 7200 &&
+        data.autoAdvanceSeconds is int && data.autoAdvanceSeconds >= 0 && data.autoAdvanceSeconds <= 30 &&
+        data.questionCount is int && data.questionCount >= 0 && data.questionCount <= 200 &&
+        data.totalPossiblePoints is int && data.totalPossiblePoints >= 0 && data.totalPossiblePoints <= 100000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuestion(data) {
+      return data.keys().hasAll([
+          'eventId', 'order', 'published', 'questionFr', 'questionEn',
+          'optionsFr', 'optionsEn', 'points', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventId', 'order', 'published', 'characterTag',
+          'questionFr', 'questionEn', 'optionsFr', 'optionsEn',
+          'points', 'imageUrl', 'updatedAt'
+        ]) &&
+        isValidId(data.eventId) &&
+        data.order is int && data.order >= 0 && data.order <= 500 &&
+        data.published is bool &&
+        (!('characterTag' in data) || (data.characterTag is string && data.characterTag.size() <= 60)) &&
+        data.questionFr is string && data.questionFr.size() >= 3 && data.questionFr.size() <= 600 &&
+        data.questionEn is string && data.questionEn.size() >= 3 && data.questionEn.size() <= 600 &&
+        data.optionsFr is list && data.optionsFr.size() == 4 &&
+        data.optionsFr[0] is string && data.optionsFr[0].size() >= 1 && data.optionsFr[0].size() <= 240 &&
+        data.optionsFr[1] is string && data.optionsFr[1].size() >= 1 && data.optionsFr[1].size() <= 240 &&
+        data.optionsFr[2] is string && data.optionsFr[2].size() >= 1 && data.optionsFr[2].size() <= 240 &&
+        data.optionsFr[3] is string && data.optionsFr[3].size() >= 1 && data.optionsFr[3].size() <= 240 &&
+        data.optionsEn is list && data.optionsEn.size() == 4 &&
+        data.optionsEn[0] is string && data.optionsEn[0].size() >= 1 && data.optionsEn[0].size() <= 240 &&
+        data.optionsEn[1] is string && data.optionsEn[1].size() >= 1 && data.optionsEn[1].size() <= 240 &&
+        data.optionsEn[2] is string && data.optionsEn[2].size() >= 1 && data.optionsEn[2].size() <= 240 &&
+        data.optionsEn[3] is string && data.optionsEn[3].size() >= 1 && data.optionsEn[3].size() <= 240 &&
+        data.points is int && data.points >= 1 && data.points <= 1000 &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 400000)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuestionSolution(data, questionId) {
+      return data.keys().hasAll([
+          'eventId', 'questionId', 'correctIndex', 'explanationFr',
+          'explanationEn', 'reference', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventId', 'questionId', 'correctIndex', 'explanationFr',
+          'explanationEn', 'reference', 'updatedAt'
+        ]) &&
+        isValidId(data.eventId) &&
+        data.questionId is string && data.questionId == questionId && isValidId(data.questionId) &&
+        data.correctIndex is int && data.correctIndex >= 0 && data.correctIndex <= 3 &&
+        data.explanationFr is string && data.explanationFr.size() <= 1000 &&
+        data.explanationEn is string && data.explanationEn.size() <= 1000 &&
+        data.reference is string && data.reference.size() <= 120 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidParticipantStat(data) {
+      return data.keys().hasAll(['eventId', 'normalizedName', 'attemptCount', 'updatedAt']) &&
+        data.keys().hasOnly(['eventId', 'normalizedName', 'attemptCount', 'updatedAt']) &&
+        isValidId(data.eventId) &&
+        data.normalizedName is string && data.normalizedName.size() >= 2 && data.normalizedName.size() <= 100 &&
+        data.attemptCount is int && data.attemptCount >= 1 && data.attemptCount <= 50 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAttempt(data) {
+      return data.keys().hasAll([
+          'eventId', 'fullName', 'normalizedName', 'photoConsent', 'language',
+          'status', 'score', 'maxPoints', 'correctCount', 'wrongCount',
+          'totalQuestions', 'percentage', 'durationSeconds', 'startedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventId', 'fullName', 'normalizedName', 'photoUrl', 'photoConsent', 'language',
+          'status', 'score', 'maxPoints', 'correctCount', 'wrongCount',
+          'totalQuestions', 'percentage', 'durationSeconds', 'startedAt', 'finishedAt'
+        ]) &&
+        isValidId(data.eventId) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+        data.normalizedName is string && data.normalizedName.size() >= 2 && data.normalizedName.size() <= 100 &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 300000)) &&
+        data.photoConsent is bool &&
+        data.language in ['fr', 'en'] &&
+        data.status in ['in_progress', 'completed'] &&
+        data.score is int && data.score >= 0 && data.score <= 100000 &&
+        data.maxPoints is int && data.maxPoints >= 0 && data.maxPoints <= 100000 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 200 &&
+        data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= 200 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 200 &&
+        data.percentage is int && data.percentage >= 0 && data.percentage <= 100 &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        data.startedAt is timestamp &&
+        (!('finishedAt' in data) || data.finishedAt is timestamp);
+    }
+
+    function isValidAttemptAnswer(data, questionId) {
+      return data.keys().hasAll(['questionId', 'selectedIndex', 'isCorrect', 'pointsEarned', 'answeredAt']) &&
+        data.keys().hasOnly(['questionId', 'selectedIndex', 'isCorrect', 'pointsEarned', 'answeredAt']) &&
+        data.questionId is string && data.questionId == questionId && isValidId(data.questionId) &&
+        data.selectedIndex is int && data.selectedIndex >= -1 && data.selectedIndex <= 3 &&
+        data.isCorrect is bool &&
+        data.pointsEarned is int && data.pointsEarned >= 0 && data.pointsEarned <= 1000 &&
+        data.answeredAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, attemptId) {
+      return data.keys().hasAll([
+          'eventId', 'attemptId', 'fullName', 'publicPhotoUrl', 'photoConsent',
+          'score', 'maxPoints', 'correctCount', 'totalQuestions',
+          'percentage', 'durationSeconds', 'completedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventId', 'attemptId', 'fullName', 'publicPhotoUrl', 'photoConsent',
+          'score', 'maxPoints', 'correctCount', 'totalQuestions',
+          'percentage', 'durationSeconds', 'completedAt'
+        ]) &&
+        isValidId(data.eventId) &&
+        data.attemptId is string && data.attemptId == attemptId && isValidId(data.attemptId) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+        data.publicPhotoUrl is string && data.publicPhotoUrl.size() <= 300000 &&
+        data.photoConsent is bool &&
+        (data.photoConsent == true || data.publicPhotoUrl == '') &&
+        data.score is int && data.score >= 0 && data.score <= 100000 &&
+        data.maxPoints is int && data.maxPoints >= 0 && data.maxPoints <= 100000 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 200 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 200 &&
+        data.percentage is int && data.percentage >= 0 && data.percentage <= 100 &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        data.completedAt is timestamp;
+    }
+
+    // === Collection Rules ===
+
+    // Admins registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isValidAdminUser(incoming(), adminId) &&
+        (isAdmin() || (isBootstrapAdmin() && request.auth.uid == adminId));
+      allow update: if isValidId(adminId) && isValidAdminUser(incoming(), adminId) && isAdmin() &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // Events (configuration, theme, bilingual copy)
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && (resource == null || isAdmin() || existing().isPublished == true);
+      allow list: if isAdmin() || resource.data.isPublished == true;
+      allow create: if isValidId(eventId) && isValidEvent(incoming(), eventId) &&
+        isAdmin() && incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId) && isValidEvent(incoming(), eventId) &&
+        isAdmin() && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // Questions (public prompts without correct answers)
+    match /questions/{questionId} {
+      allow get: if isValidId(questionId) && (resource == null || isAdmin() || existing().published == true);
+      allow list: if isAdmin() || resource.data.published == true;
+      allow create: if isValidId(questionId) && isValidQuestion(incoming()) &&
+        isAdmin() && incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/events/$(incoming().eventId));
+      allow update: if isValidId(questionId) && isValidQuestion(incoming()) &&
+        isAdmin() && incoming().eventId == existing().eventId && incoming().updatedAt == request.time;
+      allow delete: if isValidId(questionId) && isAdmin();
+    }
+
+    // Question solutions (protected from bulk listing; fetched individually only during active quiz/published corrections)
+    match /questionSolutions/{questionId} {
+      allow get: if isValidId(questionId) && (
+        isAdmin() || (
+          resource != null &&
+          exists(/databases/$(database)/documents/questions/$(questionId)) && (
+            get(/databases/$(database)/documents/events/$(existing().eventId)).data.quizActive == true ||
+            get(/databases/$(database)/documents/events/$(existing().eventId)).data.publishCorrections == true
+          )
+        )
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(questionId) && isValidQuestionSolution(incoming(), questionId) &&
+        isAdmin() && incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/events/$(incoming().eventId));
+      allow update: if isValidId(questionId) && isValidQuestionSolution(incoming(), questionId) &&
+        isAdmin() && incoming().eventId == existing().eventId && incoming().questionId == existing().questionId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(questionId) && isAdmin();
+    }
+
+    // Participant attempt counters (duplicate protection)
+    match /participantStats/{statId} {
+      allow get: if isValidId(statId);
+      allow list: if isAdmin();
+      allow create: if isValidId(statId) && isValidParticipantStat(incoming()) && (
+        isAdmin() || (
+          incoming().attemptCount == 1 &&
+          incoming().updatedAt == request.time &&
+          isEventOpenForAttempt(incoming().eventId)
+        )
+      );
+      allow update: if isValidId(statId) && isValidParticipantStat(incoming()) && (
+        isAdmin() || (
+          incoming().eventId == existing().eventId &&
+          incoming().normalizedName == existing().normalizedName &&
+          incoming().attemptCount == existing().attemptCount + 1 &&
+          incoming().updatedAt == request.time &&
+          isEventOpenForAttempt(existing().eventId) && (
+            (exists(/databases/$(database)/documents/events/$(existing().eventId)) &&
+             incoming().attemptCount <= get(/databases/$(database)/documents/events/$(existing().eventId)).data.maxAttemptsPerName) ||
+            (isDemoEventUnseeded(existing().eventId) && incoming().attemptCount <= 1)
+          )
+        )
+      );
+      allow delete: if isValidId(statId) && isAdmin();
+    }
+
+    // Quiz attempts (terminal locking once completed)
+    match /attempts/{attemptId} {
+      allow get: if isValidId(attemptId);
+      allow list: if isAdmin();
+      allow create: if isValidId(attemptId) && isValidAttempt(incoming()) && (
+        isAdmin() || (
+          incoming().status == 'in_progress' &&
+          incoming().score == 0 &&
+          incoming().correctCount == 0 &&
+          incoming().wrongCount == 0 &&
+          incoming().percentage == 0 &&
+          incoming().durationSeconds == 0 &&
+          !('finishedAt' in incoming()) &&
+          incoming().startedAt == request.time &&
+          isEventOpenForAttempt(incoming().eventId)
+        )
+      );
+      allow update: if isValidId(attemptId) && isValidAttempt(incoming()) && (
+        isAdmin() || (
+          existing().status == 'in_progress' &&
+          incoming().status == 'completed' &&
+          incoming().eventId == existing().eventId &&
+          incoming().fullName == existing().fullName &&
+          incoming().normalizedName == existing().normalizedName &&
+          incoming().photoConsent == existing().photoConsent &&
+          incoming().startedAt == existing().startedAt &&
+          incoming().maxPoints == existing().maxPoints &&
+          incoming().totalQuestions == existing().totalQuestions &&
+          incoming().finishedAt == request.time &&
+          incoming().correctCount + incoming().wrongCount <= existing().totalQuestions &&
+          (
+            (exists(/databases/$(database)/documents/events/$(existing().eventId)) &&
+             incoming().score <= get(/databases/$(database)/documents/events/$(existing().eventId)).data.totalPossiblePoints) ||
+            (isDemoEventUnseeded(existing().eventId) && incoming().score <= 1000)
+          ) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'score', 'correctCount', 'wrongCount', 'percentage', 'durationSeconds', 'finishedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(attemptId) && isAdmin();
+
+      // Per-question immutable answer records
+      match /answers/{questionId} {
+        allow get: if isValidId(attemptId) && isValidId(questionId);
+        allow list: if isValidId(attemptId);
+        allow create: if isValidId(attemptId) && isValidId(questionId) &&
+          isValidAttemptAnswer(incoming(), questionId) && (
+            isAdmin() || (
+              incoming().answeredAt == request.time &&
+              exists(/databases/$(database)/documents/attempts/$(attemptId)) &&
+              get(/databases/$(database)/documents/attempts/$(attemptId)).data.status == 'in_progress' && (
+                exists(/databases/$(database)/documents/questions/$(questionId)) ||
+                !exists(/databases/$(database)/documents/events/bible-detective-week-jour-7)
+              )
+            )
+          );
+        allow update: if isValidId(attemptId) && isValidId(questionId) &&
+          isValidAttemptAnswer(incoming(), questionId) && isAdmin();
+        allow delete: if isValidId(attemptId) && isValidId(questionId) && isAdmin();
+      }
+    }
+
+    // Public leaderboard entries (consent-gated photos, admin-gated visibility)
+    match /leaderboard/{attemptId} {
+      allow get: if isValidId(attemptId) && (
+        isAdmin() ||
+        resource == null ||
+        isDemoEventUnseeded(existing().eventId) ||
+        get(/databases/$(database)/documents/events/$(existing().eventId)).data.leaderboardPublic == true
+      );
+      allow list: if isAdmin() ||
+        isDemoEventUnseeded(resource.data.eventId) ||
+        get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.leaderboardPublic == true;
+      allow create: if isValidId(attemptId) && isValidLeaderboardEntry(incoming(), attemptId) && (
+        isAdmin() || (
+          incoming().completedAt == request.time &&
+          exists(/databases/$(database)/documents/attempts/$(attemptId)) &&
+          getAfter(/databases/$(database)/documents/attempts/$(attemptId)).data.status == 'completed' &&
+          getAfter(/databases/$(database)/documents/attempts/$(attemptId)).data.score == incoming().score &&
+          getAfter(/databases/$(database)/documents/attempts/$(attemptId)).data.fullName == incoming().fullName &&
+          getAfter(/databases/$(database)/documents/attempts/$(attemptId)).data.photoConsent == incoming().photoConsent
+        )
+      );
+      allow update: if isValidId(attemptId) && isValidLeaderboardEntry(incoming(), attemptId) && isAdmin();
+      allow delete: if isValidId(attemptId) && isAdmin();
+    }
+  }
+}

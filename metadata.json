@@ -1,0 +1,6 @@
+{
+  "name": "Elijah Bible Quiz — Bible Detective Week",
+  "description": "Plateforme interactive de quiz biblique pour la communauté de jeunes d'Elijah Baptist Church : Bible Detective Week — Jour 7 : Grand Quiz Récapitulatif.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
